@@ -8,7 +8,7 @@
 </style>
 </head>
 <body><main class="app">
-<h1>Betoniloggeri</h1><p class="muted">Lämpötilojen ja mittausjakson tilan lukeminen Bluetoothilla</p>
+<h1>Ahosen Lernologgeri</h1><p class="muted">Lämpötilojen ja mittausjakson tilan lukeminen Bluetoothilla</p>
 <nav class="tabs" aria-label="Näkymät"><button class="active" data-tab="live">Mittaus</button><button data-tab="history">Historia</button><button data-tab="settings">Asetukset</button></nav><div id="live"><section class="panel"><div class="row"><span>Yhteys</span><span class="status" id="connection">Ei yhdistetty</span></div><div class="buttons"><button id="connect">Yhdistä Bluetoothilla</button><button id="refresh" class="secondary" disabled>Päivitä tiedot</button><button id="disconnect" class="secondary" disabled>Katkaise yhteys</button></div><p id="notice" class="muted small" role="status">Yhdistä fyysiseen ESP32-C3-laitteeseen Androidin Chrome-selaimella.</p></section>
 <div class="grid"><section class="panel"><div class="label">Betoni 1</div><div class="reading" id="temp1">— °C</div></section><section class="panel"><div class="label">Betoni 2</div><div class="reading" id="temp2">— °C</div></section></div>
 <div class="grid"><section class="panel"><div class="label">Ympäristön lämpötila</div><div class="reading" id="ambientTemp">— °C</div></section><section class="panel"><div class="label">Ilman suhteellinen kosteus</div><div class="reading" id="humidity">— %</div></section></div><p class="muted small">Ympäristön lämpötila ja ilmankosteus mitataan SHT45-anturilla. Anturi sijoitetaan kotelon sisälle.</p>
