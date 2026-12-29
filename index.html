@@ -43,7 +43,7 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
 </div><div id="history" class="hidden">
 <section class="panel"><h2 id="chartSessionTitle">Viimeisin mittausjakso</h2><p id="csvInfo" class="muted small">Ei ladattuja mittauksia</p><p id="historyNotice" role="status" class="muted small">Yhdistä loggeriin.</p><div class="buttons"><button id="loadLatest" class="secondary" disabled>Päivitä kuvaajat</button></div><div class="chart-options" aria-label="Näytettävät lämpötilakäyrät"><label><input type="checkbox" id="showT1" checked> <span id="chartLabel1">Betoni 1</span></label><label><input type="checkbox" id="showT2" checked> <span id="chartLabel2">Betoni 2</span></label><label><input type="checkbox" id="showAmbient" checked> Ympäristö</label></div><canvas id="graph" width="580" height="270" aria-label="Lämpötila ajan funktiona"></canvas><p class="chart-note">Vaaka-akseli: mittausaika. Pystyakseli: lämpötila (°C).</p><h3 style="font-size:1rem;margin:20px 0 10px">Ilman suhteellinen kosteus</h3><canvas id="humidityGraph" width="580" height="270" aria-label="Ilmankosteus ajan funktiona"></canvas><h3>Lujuuskehitys</h3><div style="border:1px solid #34465d;border-radius:8px;min-height:180px;padding:15px;background:#142034;display:grid;place-items:center"><p class="muted small">Lujuuskuvaaja otetaan käyttöön reseptikohtaisten laskentatietojen jälkeen.</p></div><div class="buttons"><button id="exportCsv" class="secondary" disabled>Lataa alkuperäinen CSV</button><button id="exportCsvFi" class="secondary" disabled>CSV (suomalainen Excel)</button></div>
 </section></div>
-<details class="panel"><summary>Pilvitili</summary><p class="muted small" id="cloudAccount">Ei kirjautunut. Bluetooth-mittaukset toimivat ilman pilvitiliä.</p><form id="cloudLogin" class="field"><label for="cloudEmail">Sähköposti</label><input id="cloudEmail" type="email" autocomplete="username" required><label for="cloudPassword">Salasana</label><input id="cloudPassword" type="password" autocomplete="current-password" required><button type="submit">Kirjaudu pilveen</button></form><button id="cloudLogout" class="secondary hidden" type="button">Kirjaudu ulos</button><p id="cloudError" class="muted small" role="status"></p><p><a href="hallinta.html" style="color:#91d8ff">Tietokoneen hallintanäkymä</a></p></details>
+
 </main>
 <dialog id="pinDialog" class="pin-dialog" aria-labelledby="pinTitle">
   <form id="pinForm" novalidate>
@@ -61,42 +61,11 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
 'use strict';
 const SUPABASE_URL='https://qijwytwsmghlntvhykti.supabase.co';
 const SUPABASE_KEY='sb_publishable_HCkZppcskf7cuIZXnl-g8Q_jxEE5ioR';
-// Only the public project key is embedded. Admin authorization is enforced in SQL.
-const PORTAL_SESSION_KEY='betoniloggeri.portal29.session';
-function readCloudSession(){try{return JSON.parse(localStorage.getItem(PORTAL_SESSION_KEY)||'null')}catch{return null}}
-function saveCloudSession(data){const s={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Math.floor(Date.now()/1000)+(data.expires_in||3600),email:data.user?.email||readCloudSession()?.email||''};if(!s.access_token||!s.refresh_token)throw Error('Pilven kirjautumisvastaus on virheellinen.');localStorage.setItem(PORTAL_SESSION_KEY,JSON.stringify(s));return s}
-function clearCloudSession(){localStorage.removeItem(PORTAL_SESSION_KEY)}
-async function cloudFetch(path,data,token){
- const headers={'Content-Type':'application/json','apikey':SUPABASE_KEY};
- if(token)headers.Authorization='Bearer '+token;
- const r=await fetch(SUPABASE_URL+path,{method:'POST',headers,body:JSON.stringify(data),cache:'no-store',referrerPolicy:'no-referrer'});
+// Ainoastaan julkinen Supabase-avain, ei palveluavainta eikä käyttäjätiliä.
+async function portalRpc(name,args={}){
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify(args),cache:'no-store',referrerPolicy:'no-referrer'});
  let result;try{result=await r.json()}catch{result=null}
- if(!r.ok){const e=new Error(result?.message||result?.error_description||result?.msg||('Pilvipalvelu: HTTP '+r.status));e.status=r.status;throw e}
- return result;
-}
-let cloudRefreshPromise=null;
-async function getCloudToken(){
- if(cloudRefreshPromise)return cloudRefreshPromise;
- const renew=async()=>{
-  const s=readCloudSession();if(!s)throw Error('Kirjaudu pilveen.');
-  if(Number(s.expires_at)>Date.now()/1000+60)return s.access_token;
-  try{return saveCloudSession(await cloudFetch('/auth/v1/token?grant_type=refresh_token',{refresh_token:s.refresh_token})).access_token}
-  catch(e){if(e.status===401||e.status===400)clearCloudSession();throw e}
- };
- cloudRefreshPromise=navigator.locks?.request?navigator.locks.request(PORTAL_SESSION_KEY,renew):renew();
- try{return await cloudRefreshPromise}finally{cloudRefreshPromise=null}
-}
-async function portalRpc(name,args={},privateCall=true){
- const token=privateCall?await getCloudToken():null;
- return cloudFetch('/rest/v1/rpc/'+name,args,token);
-}
-async function cloudSignIn(email,password){
- const s=saveCloudSession(await cloudFetch('/auth/v1/token?grant_type=password',{email,password}));
- try{await portalRpc('bl29_admin_check');return s}catch(e){clearCloudSession();throw e}
-}
-async function cloudSignOut(){
- const old=readCloudSession();clearCloudSession();
- if(old?.access_token)try{await cloudFetch('/auth/v1/logout?scope=local',{},old.access_token)}catch{}
+ if(!r.ok){const e=new Error(result?.message||('Pilvipalvelu: HTTP '+r.status));e.status=r.status;throw e;}return result;
 }
 function formatCloudTime(value){if(!value)return 'Ei vielä';const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('fi-FI',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aikaleima puuttuu'}
 
@@ -159,104 +128,78 @@ async function historyCommand(command){
  if(result.startsWith('X|'))throw new Error('Loggeri: '+result.slice(2));
  return result;
 }
-// Pilvisynkronointi: BLE toimii myos ilman verkkoyhteytta tai pilvitilia.
+// Mobiili ei kirjaudu pilveen. Supabase tarkistaa loggerin HMAC-allekirjoitukset.
 function syncNotice(message){el('syncNotice').textContent=message}
 function syncStorageKey(){return 'betoniloggeri.lastSync29.'+loggerId}
-function showSavedSync(){
- let t=null;try{t=localStorage.getItem(syncStorageKey())}catch{}
- el('syncTime').textContent=t?formatCloudTime(t):'Ei vahvistettua aikaa';
-}
-function recordSync(t){
- if(t){try{localStorage.setItem(syncStorageKey(),t)}catch{}el('syncTime').textContent=formatCloudTime(t)}
- else el('syncTime').textContent='Ei vahvistettua aikaa';
-}
-function renderCloudAccount(){
- const s=readCloudSession();el('cloudLogin').classList.toggle('hidden',!!s);el('cloudLogout').classList.toggle('hidden',!s);
- el('cloudAccount').textContent=s?'Kirjautunut: '+s.email:'Ei kirjautunut. Bluetooth-mittaukset toimivat ilman pilvitiliä.';
-}
-el('cloudLogin').addEventListener('submit',async e=>{
- e.preventDefault();const password=el('cloudPassword').value;el('cloudPassword').value='';
- try{await cloudSignIn(el('cloudEmail').value.trim(),password);el('cloudError').textContent='';renderCloudAccount();schedulePortalSync(0)}
- catch(err){el('cloudError').textContent=err.message;renderCloudAccount()}
-});
-el('cloudLogout').addEventListener('click',async()=>{await cloudSignOut();clearTimeout(autoSyncTimer);renderCloudAccount();syncNotice('Pilvitili kirjattu ulos.')});
-function schedulePortalSync(ms=300000){
- clearTimeout(autoSyncTimer);
- if(server?.connected)autoSyncTimer=setTimeout(()=>syncAll().catch(()=>{}),ms);
-}
+function showSavedSync(){let t=null;try{t=localStorage.getItem(syncStorageKey())}catch{}el('syncTime').textContent=t?formatCloudTime(t):'Ei vahvistettua aikaa'}
+function recordSync(t){if(t){try{localStorage.setItem(syncStorageKey(),t)}catch{}el('syncTime').textContent=formatCloudTime(t)}else el('syncTime').textContent='Ei vahvistettua aikaa'}
+function schedulePortalSync(ms=300000){clearTimeout(autoSyncTimer);if(server?.connected)autoSyncTimer=setTimeout(()=>syncAll().catch(()=>{}),ms)}
 window.addEventListener('online',()=>schedulePortalSync(0));
-async function readPeriodCsv(number,expectedSize){
- if(expectedSize<1||expectedSize>2000000)throw Error('Jakson koko ei kelpaa.');
- let csv='',offset=0;
- while(offset<expectedSize){
-  if(!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
-  const response=await historyCommand('G:'+number+':'+offset),m=/^D\|(\d+)\|/.exec(response);
-  if(!m||Number(m[1])!==offset)throw Error('Virheellinen CSV-pala.');
-  const chunk=response.slice(m[0].length, m[0].length+expectedSize-offset);
-  if(!chunk)throw Error('Tyhjä CSV-pala.');
-  csv+=chunk;offset+=encoder.encode(chunk).length;
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function signedRead(nonce,cmd,connection){
+ if(server!==connection||!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
+ const ack=await historyCommand('C:'+nonce+':'+cmd);if(ack!=='P|')throw Error('Virheellinen allekirjoituspyyntö.');
+ let out='',offset=0,waits=0;
+ for(let i=0;i<600;i++){
+  if(server!==connection||!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
+  const r=await historyCommand('V:'+offset);
+  if(r==='P|'){if(++waits>100)throw Error('Loggerin allekirjoitus aikakatkaistiin.');await pause(80);continue;}
+  if(r==='E|'){
+   if(!/^[A-F0-9]{64}\n/.test(out))throw Error('Loggerin allekirjoitus puuttuu.');
+   return {sig:out.slice(0,64),data:out.slice(65)};
+  }
+  const m=/^D\|(\d+)\|/.exec(r);if(!m||Number(m[1])!==offset)throw Error('Virheellinen allekirjoitettu BLE-pala.');
+  const chunk=r.slice(m[0].length);if(!chunk||encoder.encode(chunk).length!==chunk.length)throw Error('Virheellinen BLE-data.');
+  out+=chunk;offset+=chunk.length;if(offset>24100)throw Error('Loggerin paketti liian suuri.');
  }
- if(offset!==expectedSize||!csv.endsWith('\n'))throw Error('CSV ei ole vielä kokonainen.');
- return csv;
+ throw Error('Loggerin paketti jäi kesken.');
 }
-function rowsForSync(csv){
- const lines=csv.replace(/^\uFEFF/,'').trim().split(/\r?\n/),cols=lines.shift().split(';');
- const at=n=>cols.indexOf(n);if(at('Aika')<0||at('Betoni1_C')<0||at('Betoni2_C')<0)throw Error('CSV-otsikot puuttuvat.');
- let prior=0;
- return lines.filter(l=>l.trim()).map((line,i)=>{
-  const p=line.split(';'),raw=p[at('Aika')]?.trim()||'AIKA_PUUTTUU',epoch=csvTime(raw);
-  const number=at('Mittaus')>=0?Number(p[at('Mittaus')]):i+1;
-  if(!Number.isSafeInteger(number)||number<=prior)throw Error('Virheellinen mittausnumero.');prior=number;
-  const num=n=>{const x=at(n)>=0?csvNumber(p[at(n)]):NaN;return Number.isFinite(x)?x:null};
-  return {measurement_no:number,measured_at:Number.isFinite(epoch)?new Date(epoch).toISOString():null,local_time:raw,t1:num('Betoni1_C'),t2:num('Betoni2_C'),ambient:num('Ymparisto_C'),humidity:num('Ilmankosteus_RH')};
- });
+function manifestSessions(data){
+ if(!data.endsWith('\n'))throw Error('Tilannekuva jäi kesken.');
+ const lines=data.slice(0,-1).split('\n');
+ const state=/^(\d+)\|([01])\|(\d+)$/.exec(lines.shift()||'');if(!state||!lines.length)throw Error('Virheellinen tilannekuva.');lines.shift();
+ let prev=0;const items=lines.map(line=>{const m=/^(\d+)\|(\d+)$/.exec(line);if(!m)throw Error('Virheellinen jaksolista.');const n=Number(m[1]),bytes=Number(m[2]);if(!Number.isSafeInteger(n)||n<=prev||n>Number(state[1])||bytes<1||bytes>2000000)throw Error('Virheellinen jakso.');prev=n;return {number:n,bytes}});if(items.length>1000)throw Error('Liikaa jaksoja.');return items;
 }
 async function syncAll(){
- if(!server?.connected||!requestChar||!replyChar)return;
- if(syncing)return;
+ if(!server?.connected||!requestChar||!replyChar||syncing)return;
  if(busy||transferring||managing){schedulePortalSync(1500);return}
- showSavedSync();
- if(navigator.onLine===false){syncNotice('Ei verkkoyhteyttä. Tiedot säilyvät loggerissa.');return}
- if(!readCloudSession()){syncNotice('Kirjaudu pilvitilille synkronointia varten.');return}
- syncing=true;updateHistoryButtons();let retry=300000;
- const id=loggerId,connection=server;
+ showSavedSync();if(navigator.onLine===false){syncNotice('Ei verkkoyhteyttä. Tiedot säilyvät loggerissa.');return}
+ syncing=true;updateHistoryButtons();let retry=300000;const id=loggerId,connection=server;
  try{
   if(!/^BL-[0-9A-F]{12}$/.test(id))throw Error('Loggerin tunnus puuttuu.');
+  const status=parse(decoder.decode(await statusChar.readValue()));
+  if(status.pilvi!=='OK'){syncNotice(status.pilvi==='PUUTTUU'?'Pilviavain puuttuu loggerista. Pyydä ylläpitäjää ottamaan pilvitoiminto käyttöön.':'Automaattinen pilvisynkronointi vaatii firmwareversion 30.');return;}
   syncNotice('Pilvisynkronointi käynnissä…');
-  const plan=await portalRpc('bl29_sync_plan',{p_logger_id:id});recordSync(plan.last_synced_at);
-  const snap=parse(decoder.decode(await statusChar.readValue())),current=Number(snap.jakso);
-  if(!Number.isSafeInteger(current)||current<0)throw Error('Mittausjakson tunnus puuttuu.');
-  const sessions=[];let total=0;
-  for(let i=0;i<1000;i++){
-   if(server!==connection||!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
-   const response=await historyCommand('L:'+i);if(response==='E|')break;
-   const m=/^J\|(\d+)\|(\d+)$/.exec(response);if(!m)throw Error('Jaksolista virheellinen.');
-   const number=Number(m[1]),bytes=Number(m[2]),saved=plan.sessions?.[number];
-   if(number>current)throw Error('Mittausjakso muuttui. Synkronointi yrittää uudelleen.');
-   const meta=['1','2'].includes(snap.ohjaus)?await readPeriodMetadata(number):null;
-   let max,count;
-   if(saved&&saved.bytes===bytes){max=saved.max;count=saved.count}
-   else{
-    const cache=latestKey===id+':'+number&&encoder.encode(latestRaw).length>=bytes?latestRaw.slice(0,bytes):null;
-    const raw=cache&&cache.endsWith('\n')?cache:await readPeriodCsv(number,bytes);
-    const rows=rowsForSync(raw);count=rows.length;max=count?rows[count-1].measurement_no:0;
-    for(let j=0;j<count;j+=500){
-     if(server!==connection||!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
-     await portalRpc('bl29_sync_batch',{p_logger_id:id,p_session_no:number,p_rows:rows.slice(j,j+500)});total+=Math.min(500,count-j);
+  const nonce=await portalRpc('bl30_challenge',{p_logger_id:id});if(!/^[0-9A-F]{32}$/.test(nonce||''))throw Error('Virheellinen pilvihaaste.');
+  const args={p_logger_id:id,p_nonce:nonce};
+  let snapshot=await signedRead(nonce,'S',connection);
+  for(let pass=0;pass<4;pass++){
+   const sessions=manifestSessions(snapshot.data);
+   const plan=await portalRpc('bl30_plan',{...args,p_manifest:snapshot.data,p_sig:snapshot.sig});if(server!==connection)throw Error('Bluetooth-yhteys vaihtui.');recordSync(plan.last_synced_at);
+   for(let i=0;i<sessions.length;i++){
+    const {number,bytes}=sessions[i];const saved=plan.sessions?.[number];let offset=Number(saved?.bytes||0);
+    if(!Number.isSafeInteger(offset)||offset<0||offset>bytes)throw Error('Pilven ja loggerin mittaushistoria eivät vastaa toisiaan.');
+    if(!saved?.meta_ready){const meta=await signedRead(nonce,'M:'+number,connection);await portalRpc('bl30_meta',{...args,p_session_no:number,p_hex:meta.data,p_sig:meta.sig});}
+    while(offset<bytes){
+     syncNotice('Pilvisynkronointi käynnissä… '+(i+1)+'/'+sessions.length+' ('+Math.floor(offset/bytes*100)+' %)');
+     const packet=await signedRead(nonce,'B:'+number+':'+offset+':'+Math.min(4096,bytes-offset),connection);
+     if(!packet.data.endsWith('\n')||packet.data.length>bytes-offset||packet.data.length>4096)throw Error('Virheellinen mittauspala.');
+     const next=await portalRpc('bl30_batch',{...args,p_session_no:number,p_offset:offset,p_raw:packet.data,p_sig:packet.sig});
+     if(next!==offset+packet.data.length)throw Error('Pilven vahvistus ei vastaa mittauspalaa.');offset=next;
     }
    }
-   sessions.push({session_no:number,bytes,max,count,meta});
+   // Varmista lopuksi mahdollisimman tuore tila; mittaus saattoi jatkua siirron aikana.
+   const fresh=await signedRead(nonce,'S',connection),newSessions=manifestSessions(fresh.data);
+   if(JSON.stringify(sessions)!==JSON.stringify(newSessions)){snapshot=fresh;continue;}
+   const stamped=await portalRpc('bl30_finish',{...args,p_manifest:fresh.data,p_sig:fresh.sig});
+   if(!stamped||!Number.isFinite(Date.parse(stamped)))throw Error('Pilven aikavahvistus puuttuu.');
+   if(loggerId===id){recordSync(stamped);syncNotice('Pilvisynkronointi onnistunut.');}return;
   }
-  if(server!==connection||!server?.connected)throw Error('Bluetooth-yhteys katkesi.');
-  const finalStatus=parse(decoder.decode(await statusChar.readValue())),r=parse(decoder.decode(await readingsChar.readValue()));
-  if(Number(finalStatus.jakso)!==current||finalStatus.mittaus!==snap.mittaus)throw Error('Mittauksen tila muuttui. Synkronointi yrittää uudelleen.');
-  const num=k=>r[k]!==undefined&&r[k]!==''&&Number.isFinite(Number(r[k]))?Number(r[k]):null;
-  const stamped=await portalRpc('bl29_sync_finish',{p_logger_id:id,p_current_session:current,p_running:finalStatus.mittaus==='KYLLA',p_current_count:sessions.find(s=>s.session_no===current)?.count||0,p_readings:{t1:num('t1'),t2:num('t2'),ambient:num('ymparisto'),humidity:num('kosteus'),local_time:r.aika||null},p_sessions:sessions});
-  recordSync(stamped);syncNotice('Pilvisynkronointi onnistunut.');
- }catch(err){
-  syncNotice('Synkronointi ei onnistunut: '+err.message);retry=(err.status===401||err.status===403)?0:60000;renderCloudAccount();throw err;
- }finally{syncing=false;updateHistoryButtons();if(retry)schedulePortalSync(retry)}
+  throw Error('Mittaustietoa kertyi siirron aikana. Jatketaan automaattisesti.');
+ }catch(err){if(loggerId===id)syncNotice('Synkronointi ei onnistunut: '+err.message);retry=30000;throw err;}
+ finally{syncing=false;updateHistoryButtons();schedulePortalSync(retry)}
 }
+
 // Tyhjä CSV-kenttä ei ole nolla astetta. Vanhat 4-sarakkeiset CSV:t hyväksytään.
 function csvNumber(value){
  if(value===undefined || value===null || String(value).trim()==='')return NaN;
@@ -464,7 +407,7 @@ function updateManageUI(){
  el('startMeasurement').disabled=!enabled||running;
  el('stopMeasurement').disabled=!enabled||!running;
  el('changePin').disabled=!supported||lastStatus.pin!=='OK'||locked;
- el('controlStatus').textContent=!connected?'Ei Bluetooth-yhteyttä':!supported?'PIN-hallinta vaatii firmwareversion 27':lastStatus.pin!=='OK'?'Aseta PIN kerran USB-terminaalissa':locked?'Loggeri käsittelee tietoja':running?'Mittaus käynnissä':'Valmis aloittamaan uuden mittauksen';
+ el('controlStatus').textContent=!connected?'Ei Bluetooth-yhteyttä':!supported?'PIN-hallinta vaatii firmwareversion 27 tai uudemman':lastStatus.pin!=='OK'?'Aseta PIN kerran USB-terminaalissa':locked?'Loggeri käsittelee tietoja':running?'Mittaus käynnissä':'Valmis aloittamaan uuden mittauksen';
  if(supported&&lastStatus.pin!=='OK')el('pinDetails').open=true;
 }
 let pinPyynto=null;
@@ -627,5 +570,5 @@ function finnishCsv(csv){
  return '\uFEFF'+lines.map((l,i)=>{if(!i||!l)return l;const p=l.split(';');for(const j of indexes)if(/^[+-]?\d+\.\d+$/.test(p[j]||''))p[j]=p[j].replace('.',',');return p.join(';')}).join('\r\n');
 }
 el('exportCsvFi').addEventListener('click',()=>{if(importedCsv)downloadBlob('betoniloggeri_mittaukset_fi.csv',finnishCsv(importedCsv),'text/csv;charset=utf-8')});
-loadRecipes();renderRecipes();updateManageUI();renderCloudAccount();
+loadRecipes();renderRecipes();updateManageUI();
 </script></body></html>
