@@ -30,14 +30,14 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
       <div class="field"><label for="sensor1">Anturi 1</label><input id="sensor1" maxlength="60" value="Betoni 1" required></div>
       <div class="field"><label for="sensor2">Anturi 2</label><input id="sensor2" maxlength="60" value="Betoni 2" required></div>
     </div>
-    <div class="field"><label for="recipeChoice">Betonilaatu</label><select id="recipeChoice"><option value="">Pelkkä lämpötilaseuranta</option></select></div>
+    <div class="field"><label for="recipeChoice">Betonilaatu</label><select id="recipeChoice" aria-describedby="recipeNotice"><option value="">Pelkkä lämpötilaseuranta</option></select><p id="recipeNotice" class="muted small" role="status">Haetaan reseptejä pilvestä…</p></div>
     <div class="field"><label for="pourTime">Valun aloitus (jos tiedossa)</label><input id="pourTime" type="datetime-local"></div>
     <div class="row"><span>Mittausväli</span><strong>5 min</strong></div>
     <p class="muted small">Aloituksen yhteydessä loggerin kello asetetaan puhelimen paikallisaikaan. Tiedot tallennetaan loggeriin, eivät pelkästään puhelimeen.</p>
     <div class="buttons"><button id="startMeasurement" type="submit" disabled>Aloita mittausjakso</button></div>
   </form>
 </section>
-<details class="panel"><summary>Betonilaatujen tuonti</summary><p class="muted small">Tuo tietokoneella ylläpidetty reseptikirjasto. Kirjaston muokkaus kuuluu tietokonekäyttöliittymään.</p><div class="buttons"><button id="importRecipes" class="secondary" type="button">Tuo betonilaadut (JSON)</button><input id="recipeFile" class="hidden" type="file" accept=".json,application/json"></div><p id="recipeNotice" class="muted small" role="status"></p></details></div><div id="live"><div class="grid"><section class="panel"><div class="label" id="liveName1">Betoni 1</div><div class="reading-line"><div class="reading" id="temp1">— °C</div><span class="peak-value" id="temp1Peak">(max —)</span></div><p class="peak-date" id="temp1PeakTime">Huippuaika —</p></section><section class="panel"><div class="label" id="liveName2">Betoni 2</div><div class="reading-line"><div class="reading" id="temp2">— °C</div><span class="peak-value" id="temp2Peak">(max —)</span></div><p class="peak-date" id="temp2PeakTime">Huippuaika —</p></section></div>
+</div><div id="live"><div class="grid"><section class="panel"><div class="label" id="liveName1">Betoni 1</div><div class="reading-line"><div class="reading" id="temp1">— °C</div><span class="peak-value" id="temp1Peak">(max —)</span></div><p class="peak-date" id="temp1PeakTime">Huippuaika —</p></section><section class="panel"><div class="label" id="liveName2">Betoni 2</div><div class="reading-line"><div class="reading" id="temp2">— °C</div><span class="peak-value" id="temp2Peak">(max —)</span></div><p class="peak-date" id="temp2PeakTime">Huippuaika —</p></section></div>
 <div class="grid"><section class="panel"><div class="label">Ympäristön lämpötila</div><div class="reading-line"><div class="reading" id="ambientTemp">— °C</div><span class="peak-value" id="ambientTempPeak">(max —)</span></div><p class="peak-date" id="ambientTempPeakTime">Huippuaika —</p></section><section class="panel"><div class="label">Ilman suhteellinen kosteus</div><div class="reading-line"><div class="reading" id="humidity">— %</div><span class="peak-value" id="humidityPeak">(max —)</span></div><p class="peak-date" id="humidityPeakTime">Huippuaika —</p></section></div><p id="peakNotice" class="muted small" role="status">Huiput lasketaan viimeisimmän mittausjakson tallennetuista arvoista.</p>
 <section class="panel"><h2 style="margin-top:0;font-size:1.1rem">Loggerin tila</h2><div class="row"><span>Mittaus käynnissä</span><strong id="measurement">—</strong></div><div id="period" class="hidden"></div><div id="activeMeta" class="meta-box hidden"><p id="activeWorksite" class="muted small compact"></p><strong id="activeTitle" style="font-size:1.25rem"></strong><p id="activeInfo" class="muted small compact"></p></div><div class="row"><span>Jakson mittauksia</span><strong id="count">—</strong></div><div class="row"><span>Tiedostomuisti</span><strong id="storage">—</strong></div><div class="row"><span>Anturilukeman aika</span><strong id="timestamp">—</strong></div><div class="buttons"><button id="manageShortcut" class="secondary" disabled>Uusi mittaus</button><button id="stopMeasurement" class="danger" type="button" disabled>Lopeta mittausjakso</button></div></section>
 </div><div id="history" class="hidden">
@@ -62,8 +62,8 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
 const SUPABASE_URL='https://qijwytwsmghlntvhykti.supabase.co';
 const SUPABASE_KEY='sb_publishable_HCkZppcskf7cuIZXnl-g8Q_jxEE5ioR';
 // Ainoastaan julkinen Supabase-avain, ei palveluavainta eikä käyttäjätiliä.
-async function portalRpc(name,args={}){
- const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify(args),cache:'no-store',referrerPolicy:'no-referrer'});
+async function portalRpc(name,args={},signal){
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify(args),cache:'no-store',referrerPolicy:'no-referrer',signal});
  let result;try{result=await r.json()}catch{result=null}
  if(!r.ok){const e=new Error(result?.message||('Pilvipalvelu: HTTP '+r.status));e.status=r.status;throw e;}return result;
 }
@@ -107,7 +107,7 @@ async function refresh(forceLatest=false){
 }
 el('connect').addEventListener('click',async()=>{if(!navigator.bluetooth){showNotice('Web Bluetooth ei ole käytettävissä. Käytä Androidin Chromea ja avaa sivu HTTPS-osoitteesta.');return}el('connect').disabled=true;showNotice('Valitse Bluetooth-laitteista Betoniloggeri.');try{device=await navigator.bluetooth.requestDevice({filters:[{name:'Betoniloggeri'}],optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',onDisconnected);server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);statusChar=await service.getCharacteristic(STATUS);readingsChar=await service.getCharacteristic(READINGS);
 try{requestChar=await service.getCharacteristic(HISTORY_REQUEST);replyChar=await service.getCharacteristic(HISTORY_REPLY)}catch(err){requestChar=null;replyChar=null;}
-setConnected(true);updateHistoryButtons();await refresh();interval=setInterval(refresh,10000);schedulePortalSync(0)}catch(err){onDisconnected();showNotice('Yhdistäminen epäonnistui tai peruttiin: '+err.message)}finally{if(!server?.connected)el('connect').disabled=false}});
+setConnected(true);updateHistoryButtons();void refreshRecipes();await refresh();interval=setInterval(refresh,10000);schedulePortalSync(0)}catch(err){onDisconnected();showNotice('Yhdistäminen epäonnistui tai peruttiin: '+err.message)}finally{if(!server?.connected)el('connect').disabled=false}});
 el('refresh').addEventListener('click',()=>refresh(true));
 el('loadLatest').addEventListener('click',()=>refresh(true));
 el('disconnect').addEventListener('click',()=>{if(device?.gatt?.connected)device.gatt.disconnect();else onDisconnected()});
@@ -116,6 +116,7 @@ if(!window.isSecureContext)showNotice('Bluetooth vaatii HTTPS-yhteyden. Julkaise
 document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b===button));
   for(const name of ['live','history','settings'])el(name).classList.toggle('hidden',name!==button.dataset.tab);
+  if(button.dataset.tab==='settings')void refreshRecipes(true);
 }));
 
 // Vain lukevat BLE-historiapyynnöt. Pyyntö ja vastaus ovat eri ominaisuuksissa.
@@ -349,7 +350,9 @@ el('exportCsv').addEventListener('click',()=>{
 });
 
 // ---------------- Versio 26: mittausjaksojen hallinta ----------------
-const RECIPE_STORAGE='betoniloggeri.reseptit.v1';
+const RECIPE_STORAGE='betoniloggeri.reseptit.pilvi31';
+let recipeFetch=null,recipeFetchedAt=0,recipeStatusBase="";
+const RECIPE_RESELECT='__recipe_reselect__';
 function cleanField(value,max,label,required=true){
  const s=String(value??'').trim();
  if(required&&!s)throw new Error(label+' puuttuu.');
@@ -361,41 +364,64 @@ function encodeHex(value){return Array.from(encoder.encode(value),v=>v.toString(
 function decodeHexBytes(value){if(value.length%2||!/^[0-9a-f]*$/i.test(value))throw new Error('Virheellinen metatieto.');return value.match(/.{2}/g)?.map(v=>parseInt(v,16))||[]}
 function recipeKey(r){return JSON.stringify([r.id,r.version])}
 function normalizeRecipe(r){
- return {id:cleanField(r.id,64,'Reseptitunnus'),version:cleanField(r.version,32,'Versio'),name:cleanField(r.name,100,'Betonilaadun nimi')};
+ const id=cleanField(r.id,64,'Reseptitunnus'),version=cleanField(r.version,32,'Versio'),name=cleanField(r.name,100,'Betonilaadun nimi');
+ if(!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)||!/^\d+$/.test(version)||Number(version)<1)throw Error('Virheellinen reseptitunnus tai versio.');
+ return {id,version,name};
+}
+function normalizedCatalog(data){
+ if(!Array.isArray(data))throw Error('Virheellinen reseptikirjasto.');
+ const list=data.map(normalizeRecipe),ids=new Set();
+ for(const r of list){if(ids.has(r.id))throw Error('Kirjastossa on useita aktiivisia versioita.');ids.add(r.id);}
+ return list;
 }
 function loadRecipes(){
- try{const parsed=JSON.parse(localStorage.getItem(RECIPE_STORAGE)||'[]');if(!Array.isArray(parsed))throw Error();recipes=parsed.map(normalizeRecipe)}
- catch(err){recipes=[];el('recipeNotice').textContent='Tallennettua kirjastoa ei saatu avattua. Tuo varmuuskopio.';}
-}
-function persistRecipes(next){
- try{localStorage.setItem(RECIPE_STORAGE,JSON.stringify(next));recipes=next;renderRecipes();return true}
- catch(err){el('recipeNotice').textContent='Kirjaston tallennus epäonnistui: '+err.message;return false}
+ try{
+  const c=JSON.parse(localStorage.getItem(RECIPE_STORAGE)||'null');
+  if(c&&c.schema===1&&Number.isFinite(c.fetchedAt)&&c.fetchedAt>0){
+   recipes=normalizedCatalog(c.recipes);recipeFetchedAt=c.fetchedAt;
+   el('recipeNotice').textContent='Viimeksi haettu '+formatCloudTime(new Date(recipeFetchedAt).toISOString())+'. Tarkistetaan pilvestä…';
+  }
+ }catch{recipes=[];recipeFetchedAt=0;}
 }
 function renderRecipes(){
- const previous=el('recipeChoice').value,select=el('recipeChoice');
+ const select=el('recipeChoice'),previous=select.value;
  select.replaceChildren(new Option('Pelkkä lämpötilaseuranta',''));
- for(const r of recipes)select.add(new Option(r.name+' · '+r.id+' v'+r.version,recipeKey(r)));
+ for(const r of recipes)select.add(new Option(r.name+' · v'+r.version,recipeKey(r)));
  if([...select.options].some(o=>o.value===previous))select.value=previous;
+ else if(previous){const option=new Option('Valitse betonilaatu uudelleen',RECIPE_RESELECT,true,true);option.disabled=true;select.add(option);select.value=RECIPE_RESELECT;}
 }
+function recipeStatus(msg){
+ recipeStatusBase=msg;
+ if(el('recipeChoice').value===RECIPE_RESELECT)msg+=' Aiempi valintasi ei ole enää saatavilla. Valitse betonilaatu uudelleen.';
+ el('recipeNotice').textContent=msg;
+}
+async function refreshRecipes(force=false){
+ if(recipeFetch)return recipeFetch;
+ if(!force&&recipeFetchedAt&&Date.now()-recipeFetchedAt<60000)return;
+ recipeFetch=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+  try{
+   const next=normalizedCatalog(await portalRpc('bl31_recipes_list',{},controller.signal));
+   recipes=next;recipeFetchedAt=Date.now();renderRecipes();
+   try{localStorage.setItem(RECIPE_STORAGE,JSON.stringify({schema:1,recipes:next,fetchedAt:recipeFetchedAt}))}catch{}
+   recipeStatus(next.length?next.length+' betonilaatua pilvestä · '+formatCloudTime(new Date(recipeFetchedAt).toISOString()):'Pilvikirjastossa ei ole valittavia betonilaatuja.');
+  }catch(err){
+   recipeStatus(recipeFetchedAt?'Pilveen ei saatu yhteyttä. Käytössä viimeksi haettu kirjasto ('+formatCloudTime(new Date(recipeFetchedAt).toISOString())+').':'Pilvikirjastoa ei saatu ladattua. Lämpötilaseuranta toimii silti.');
+  }finally{clearTimeout(timer);}
+ })();
+ try{await recipeFetch}finally{recipeFetch=null;}
+}
+el('recipeChoice').addEventListener('change',()=>{
+ if(el('recipeChoice').value!==RECIPE_RESELECT){
+  const option=[...el('recipeChoice').options].find(o=>o.value===RECIPE_RESELECT);option?.remove();
+  if(recipeStatusBase)recipeStatus(recipeStatusBase);
+ }
+});
+window.addEventListener('online',()=>void refreshRecipes(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshRecipes();});
 function downloadBlob(name,text,mime){
  const url=URL.createObjectURL(new Blob([text],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-el('importRecipes').addEventListener('click',()=>el('recipeFile').click());
-el('recipeFile').addEventListener('change',async event=>{
- const f=event.target.files?.[0];event.target.value='';if(!f)return;
- try{
-  if(f.size>1000000)throw new Error('Kirjastotiedosto on liian suuri.');
-  const doc=JSON.parse(await f.text());
-  if(doc.schema!==1||!Array.isArray(doc.recipes)||doc.recipes.length>2000)throw new Error('Virheellinen kirjastotiedosto.');
-  const incoming=doc.recipes.map(normalizeRecipe), merged=new Map(recipes.map(r=>[recipeKey(r),r]));
-  for(const r of incoming){
-   const old=merged.get(recipeKey(r));
-   if(old&&old.name!==r.name)throw new Error('Ristiriita: '+r.id+' v'+r.version+'. Luo uusi versio tietokoneella.');
-   if(!old)merged.set(recipeKey(r),r);
-  }
-  if(persistRecipes([...merged.values()]))el('recipeNotice').textContent='Kirjasto tuotu: '+merged.size+' reseptiversiota.';
- }catch(err){el('recipeNotice').textContent='Tuonti epäonnistui: '+err.message}
-});
 function controlNotice(message){el('controlNotice').textContent=message}
 function validPin(value){return /^[0-9]{4}$/.test(value)}
 function updateManageUI(){
@@ -510,7 +536,10 @@ el('startForm').addEventListener('submit',async event=>{
  event.preventDefault();
  if(el('startMeasurement').disabled)return;
  try{
-  const r=recipes.find(x=>recipeKey(x)===el('recipeChoice').value);
+  const choice=el('recipeChoice').value;
+  if(choice===RECIPE_RESELECT)throw Error('Valitse betonilaatu uudelleen.');
+  const r=recipes.find(x=>recipeKey(x)===choice);
+  if(choice&&!r)throw Error('Betonilaatua ei löydy reseptikirjastosta.');
   const fields=[cleanField(el('worksite').value,80,'Työmaa'),cleanField(el('sessionName').value,100,'Mittauksen nimi'),cleanField(el('sensor1').value,60,'Anturi 1'),cleanField(el('sensor2').value,60,'Anturi 2'),r?.id||'',r?.version||'',r?.name||'',datetimeField(el('pourTime').value),localTime(new Date())];
   const old=Number(lastStatus.jakso);
   if(!Number.isInteger(old)||old<0||lastStatus.mittaus!=='EI')throw new Error('Päivitä loggerin tila.');
@@ -570,5 +599,5 @@ function finnishCsv(csv){
  return '\uFEFF'+lines.map((l,i)=>{if(!i||!l)return l;const p=l.split(';');for(const j of indexes)if(/^[+-]?\d+\.\d+$/.test(p[j]||''))p[j]=p[j].replace('.',',');return p.join(';')}).join('\r\n');
 }
 el('exportCsvFi').addEventListener('click',()=>{if(importedCsv)downloadBlob('betoniloggeri_mittaukset_fi.csv',finnishCsv(importedCsv),'text/csv;charset=utf-8')});
-loadRecipes();renderRecipes();updateManageUI();
+loadRecipes();renderRecipes();updateManageUI();void refreshRecipes(true);
 </script></body></html>

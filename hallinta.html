@@ -5,7 +5,19 @@
 <div id="dashboard" hidden><nav class="tabs"><button class="active" data-tab="loggers">Loggerit</button><button data-tab="history">Mittaushistoria</button><button data-tab="recipes">Betonireseptit</button></nav>
 <section id="loggers"><div class="sectionhead"><div><h2>Loggerien viimeisin tila</h2><p class="muted small">Tilanne viimeisimmän onnistuneen synkronoinnin hetkellä.</p></div><div id="loggerCount" class="muted small"></div></div><div class="grid" id="loggerCards"></div></section>
 <section id="history" hidden><div class="sectionhead"><h2>Mittausjaksot</h2><input id="search" class="search" placeholder="Hae työmaata, mittausta tai loggeria" aria-label="Hae mittausjaksoja"></div><div class="tablewrap"><table><thead><tr><th>Työmaa / mittaus</th><th>Betonilaatu</th><th>Tila</th><th>Viimeisin synkronointi</th><th></th></tr></thead><tbody id="historyRows"></tbody></table></div><p id="historyEmpty" class="muted small"></p></section>
-<section id="recipes" hidden><div class="panel"><h2>Betonireseptikirjasto</h2><p class="muted">Toteutetaan seuraavassa vaiheessa. Reseptikohtaiset lähtötiedot ja versiot ohjaavat tulevaa lujuuskehityksen laskentaa.</p></div></section>
+<section id="recipes" hidden>
+<div class="sectionhead"><div><h2>Betonireseptikirjasto</h2><p class="muted small">Valittavat betonilaadut päivittyvät mobiilisivulle pilvestä.</p></div><div class="actions"><button id="recipeRefresh">Päivitä kirjasto</button><button id="recipeNew" class="primary" disabled>Lisää betonilaatu</button></div></div>
+<p class="notice" id="recipeAdminNotice" role="status">Ladataan kirjastoa…</p>
+<div id="recipeEditPanel" class="panel" hidden><h3 id="recipeEditTitle">Uusi betonilaatu</h3><form id="recipeForm">
+<label for="recipeName">Betonilaadun nimi</label><input id="recipeName" maxlength="100" required placeholder="Esim. Rudus C35/45 #16">
+<label for="recipeId">Reseptitunnus</label><input id="recipeId" maxlength="64" pattern="[a-z0-9][a-z0-9\-]{0,63}" required placeholder="Luodaan nimestä">
+<p class="muted small" id="recipeEditInfo">Lujuuslaskenta ei ole vielä käytössä.</p>
+<div class="toolbar" style="margin-top:14px"><button type="submit" class="primary" id="recipeSave">Tallenna</button><button type="button" id="recipeCancel">Peruuta</button></div>
+</form></div>
+<div class="sectionhead" style="align-items:center"><p id="recipeCount" class="muted small"></p><label style="display:inline-flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="recipeShowHistory" style="width:auto"> Näytä myös aiemmat versiot</label></div>
+<div class="tablewrap"><table aria-label="Betonireseptit"><thead><tr><th>Betonilaatu</th><th>Versio</th><th>Valittavuus</th><th>Lujuuslaskenta</th><th>Toiminnot</th></tr></thead><tbody id="recipeRows"></tbody></table></div>
+<p class="muted small" id="recipeEmpty"></p>
+</section>
 <div id="sharePanel" class="panel" hidden><div class="sectionhead"><div><h3>Jaettava seurantalinkki</h3><p class="muted small">Vain tämän mittausjakson katselu. Linkin avaajalta ei vaadita kirjautumista.</p></div><div class="actions"><button id="makeLink" class="primary">Kopioi seurantalinkki</button><button id="revokeLink" class="danger">Peruuta linkki</button></div></div><p id="linkValue" class="linkbox" hidden></p><p id="linkNotice" role="status" class="muted small"></p></div>
 <section id="detail" class="panel" hidden>
 <div class="sectionhead"><div><p id="detailWorksite" class="muted small"></p><h2 id="detailTitle"></h2><span id="detailStatus" class="status"></span></div><div class="muted small" id="detailSync"></div></div>
@@ -159,7 +171,108 @@ function hideDetail(){detailGeneration++;selectedSession=null;selectedRows=[];se
 function showTab(name){
  visibleTab=name;for(const n of ['loggers','history','recipes'])$(n).hidden=n!==name;
  for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===name);
- hideDetail();renderList();
+ hideDetail();renderList();if(name==='recipes')void loadRecipeAdmin();
+}
+let recipeAdminRows=[],recipeAdminReady=false,recipeAdminLoading=false,recipeAdminBusy=false,recipeAdminGeneration=0,recipeEdit=null,recipeIdEdited=false;
+function recipeAdminNote(message,bad=false){$('recipeAdminNotice').textContent=message;$('recipeAdminNotice').className='notice'+(bad?' error':'');}
+function recipeIdFromName(name){
+ return name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64).replace(/-+$/g,'');
+}
+function recipeAdminControls(){
+ const locked=recipeAdminBusy||recipeAdminLoading;
+ $('recipeRefresh').disabled=locked;
+ $('recipeNew').disabled=locked||!recipeAdminReady;
+ $('recipeSave').disabled=locked||!recipeAdminReady;
+ $('recipeCancel').disabled=recipeAdminBusy;
+ $('recipeName').disabled=recipeAdminBusy;
+ $('recipeId').disabled=recipeAdminBusy;
+ $('recipeRows').querySelectorAll('button').forEach(b=>b.disabled=locked||!recipeAdminReady);
+}
+function cancelRecipeEdit(){
+ recipeEdit=null;recipeIdEdited=false;$('recipeEditPanel').hidden=true;$('recipeName').value='';$('recipeId').value='';$('recipeId').readOnly=false;
+}
+function clearRecipeAdmin(){
+ recipeAdminGeneration++;recipeAdminRows=[];recipeAdminReady=false;recipeAdminLoading=false;recipeAdminBusy=false;cancelRecipeEdit();renderRecipeAdmin();recipeAdminNote('');
+}
+function renderRecipeAdmin(){
+ const rows=$('recipeRows');rows.replaceChildren();
+ const latest=recipeAdminRows.filter(r=>r.latest);
+ const all=$('recipeShowHistory').checked;
+ const shown=(all?recipeAdminRows:latest).slice().sort((a,b)=>a.name.localeCompare(b.name,'fi')||b.version-a.version);
+ $('recipeCount').textContent=recipeAdminReady?latest.filter(r=>r.selectable).length+' valittavaa betonilaatua · '+recipeAdminRows.length+' reseptiversiota':'';
+ $('recipeEmpty').textContent=recipeAdminReady&&!shown.length?'Kirjastossa ei vielä ole betonilaatuja.':'';
+ for(const r of shown){
+  const tr=element('tr'),name=element('td');
+  name.append(element('strong','',r.name),element('span','muted small',r.id));
+  const status=element('td');status.append(element('span','status '+(r.selectable?'running':''),r.selectable?'Valittavissa':r.latest?'Ei valittavissa':'Aiempi versio'));
+  tr.append(name,element('td','','v'+r.version),status,element('td','muted small','Ei käytössä'));
+  const actions=element('td');
+  if(r.latest){
+   const wrap=element('div','toolbar');
+   const edit=element('button','','Uusi versio');edit.type='button';edit.addEventListener('click',()=>openRecipeEdit(r));
+   const toggle=element('button',r.selectable?'danger':'',r.selectable?'Poista valikoimasta':'Palauta valikoimaan');toggle.type='button';toggle.addEventListener('click',()=>toggleRecipe(r));
+   wrap.append(edit,toggle);actions.append(wrap);
+  }else actions.textContent='—';
+  tr.append(actions);rows.append(tr);
+ }
+ recipeAdminControls();
+}
+async function loadRecipeAdmin(quiet=false){
+ if(recipeAdminLoading||recipeAdminBusy||!readCloudSession())return;
+ const generation=++recipeAdminGeneration;recipeAdminLoading=true;recipeAdminControls();
+ if(!quiet)recipeAdminNote('Ladataan kirjastoa…');
+ try{
+  const data=await portalRpc('bl31_recipes_admin_list');
+  if(generation!==recipeAdminGeneration)return;
+  if(!Array.isArray(data))throw Error('Virheellinen kirjastovastaus.');
+  recipeAdminRows=data;recipeAdminReady=true;renderRecipeAdmin();recipeAdminNote('Päivitetty '+formatCloudTime(new Date().toISOString()));
+ }catch(e){
+  if(generation!==recipeAdminGeneration)return;
+  recipeAdminReady=false;recipeAdminNote('Kirjaston haku epäonnistui: '+e.message,true);
+ }finally{if(generation===recipeAdminGeneration){recipeAdminLoading=false;recipeAdminControls();}}
+}
+function openRecipeEdit(r=null){
+ if(!recipeAdminReady||recipeAdminBusy||recipeAdminLoading)return;
+ recipeEdit={expected:r?.version??0,id:r?.id??null};recipeIdEdited=!!r;
+ $('recipeEditTitle').textContent=r?'Uusi reseptiversio (v'+(r.version+1)+')':'Uusi betonilaatu';
+ $('recipeName').value=r?.name??'';$('recipeId').value=r?.id??'';$('recipeId').readOnly=!!r;
+ $('recipeEditInfo').textContent=r?'Aiempi versio säilyy historiassa. Uusi versio tulee valittavaksi. Lujuuslaskenta ei ole käytössä.':'Betonilaatu tulee valittavaksi mobiilisivulle. Lujuuslaskenta ei ole käytössä.';
+ $('recipeEditPanel').hidden=false;$('recipeName').focus();
+}
+$('recipeName').addEventListener('input',()=>{if(recipeEdit&&!recipeIdEdited)$('recipeId').value=recipeIdFromName($('recipeName').value);});
+$('recipeId').addEventListener('input',()=>{recipeIdEdited=true;});
+$('recipeNew').addEventListener('click',()=>openRecipeEdit());
+$('recipeCancel').addEventListener('click',cancelRecipeEdit);
+$('recipeRefresh').addEventListener('click',()=>loadRecipeAdmin());
+$('recipeShowHistory').addEventListener('change',renderRecipeAdmin);
+async function runRecipeWrite(rpc,args,message){
+ if(recipeAdminBusy||recipeAdminLoading||!recipeAdminReady)return;
+ const generation=recipeAdminGeneration;recipeAdminBusy=true;recipeAdminControls();
+ try{
+  const result=await portalRpc(rpc,args);
+  if(generation!==recipeAdminGeneration)return;
+  if(rpc==='bl31_recipe_save'&&(!Number.isInteger(result)||result<1))throw Error('Tallennusvahvistus oli virheellinen. Tarkista kirjasto ennen uutta yritystä.');
+  if(rpc==='bl31_recipe_set_selectable'&&result!==args.p_selectable)throw Error('Tallennusvahvistus oli virheellinen. Tarkista kirjasto ennen uutta yritystä.');
+  if(rpc==='bl31_recipe_save')cancelRecipeEdit();
+  recipeAdminBusy=false;await loadRecipeAdmin();
+  if(recipeAdminReady)recipeAdminNote(message);
+  else if(readCloudSession())recipeAdminNote(message+' Kirjaston uudelleenlataus epäonnistui; päivitä kirjasto ennen seuraavaa muutosta.',true);
+ }catch(e){
+  if(generation===recipeAdminGeneration){recipeAdminReady=false;recipeAdminNote('Tallennusta ei voitu vahvistaa: '+e.message+' Päivitä kirjasto ennen uutta yritystä.',true);}
+ }finally{if(readCloudSession()){recipeAdminBusy=false;recipeAdminControls();}}
+}
+$('recipeForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!recipeEdit||recipeAdminBusy||recipeAdminLoading)return;
+ const id=$('recipeId').value.trim(),name=$('recipeName').value.trim();
+ if(!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)||!name||new TextEncoder().encode(name).length>100||/[\u0000-\u001f\u007f]/.test(name)){
+  recipeAdminNote('Tarkista betonilaadun nimi ja reseptitunnus (nimi enintään 100 tavua).',true);return;
+ }
+ await runRecipeWrite('bl31_recipe_save',{p_id:id,p_name:name,p_expected_version:recipeEdit.expected},'Betonilaatu tallennettu. Mobiilisivu hakee uuden version automaattisesti.');
+});
+async function toggleRecipe(r){
+ if(recipeAdminBusy||recipeAdminLoading||!recipeAdminReady)return;
+ const enabled=!r.selectable;
+ await runRecipeWrite('bl31_recipe_set_selectable',{p_id:r.id,p_version:r.version,p_selectable:enabled},enabled?'Betonilaatu palautettu valikoimaan.':'Betonilaatu poistettu uusien mittausten valikoimasta. Aiemmat mittaukset säilyvät.');
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function renderList(){
@@ -202,12 +315,13 @@ async function loadAll(){
  try{
   await portalRpc('bl29_admin_check');model=await portalRpc('bl29_admin_list');
   updateAuthUI(true);renderList();note('Näkymä päivitetty '+formatCloudTime(new Date().toISOString()));
+  if(visibleTab==='recipes')void loadRecipeAdmin(true);
   if(selectedId){const s=model.sessions.find(x=>keyOf(x)===selectedId);if(s)await openSession(s,false);else hideDetail()}
- }catch(e){note('Pilvitietojen haku epäonnistui: '+e.message,true);if(e.status===401||e.status===403||!readCloudSession()){clearCloudSession();hideDetail();updateAuthUI(false)}}
+ }catch(e){note('Pilvitietojen haku epäonnistui: '+e.message,true);if(e.status===401||e.status===403||!readCloudSession()){clearCloudSession();hideDetail();clearRecipeAdmin();updateAuthUI(false)}}
  finally{loading=false;$('refreshAll').disabled=false}
 }
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const p=$('password').value;$('password').value='';try{await cloudSignIn($('email').value.trim(),p);await loadAll()}catch(err){note('Kirjautuminen epäonnistui: '+err.message,true)}});
-$('logout').addEventListener('click',async()=>{await cloudSignOut();hideDetail();model={loggers:[],sessions:[]};updateAuthUI(false);note('Kirjauduit ulos.')});
+$('logout').addEventListener('click',async()=>{await cloudSignOut();hideDetail();clearRecipeAdmin();model={loggers:[],sessions:[]};updateAuthUI(false);note('Kirjauduit ulos.')});
 $('refreshAll').addEventListener('click',loadAll);
 $('makeLink').addEventListener('click',async()=>{
  const s=selectedSession;if(!s)return;const id=keyOf(s);$('makeLink').disabled=true;
