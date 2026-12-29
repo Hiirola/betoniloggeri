@@ -1,0 +1,136 @@
+<!doctype html><html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Betoniloggeri – Mittauksen seuranta</title><style>:root{color-scheme:dark;--bg:#0e1925;--surface:#182838;--border:#2e4355;--ink:#f0f5f8;--muted:#a9bac8;--accent:#59c9ee;--green:#73d8a6;--danger:#ffacac;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}*{box-sizing:border-box}body{margin:0}main{max-width:1220px;margin:0 auto;padding:24px clamp(14px,4vw,36px) 55px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:18px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:12px}.brand-mark{background:#1b3d51;color:var(--accent);height:42px;width:42px;border-radius:12px;display:grid;place-items:center;font-size:20px;font-weight:800}h1{font-size:clamp(1.45rem,3vw,2rem);margin:0}h2{font-size:1.28rem;margin:0 0 12px}h3{font-size:1.04rem;margin:0 0 10px}p{line-height:1.55;margin:.4rem 0}.muted{color:var(--muted)}.small{font-size:.86rem}.error{color:var(--danger)}.status{color:var(--muted);background:#243747;border:1px solid #3c5261;border-radius:999px;font-weight:650;font-size:.8rem;padding:5px 10px;display:inline-block}.running{color:var(--green);border-color:#3a7761;background:#173b34}.toolbar,.actions,.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.actions{justify-content:flex-end}.btn,button{font:inherit;font-weight:650;border:1px solid #3c566a;border-radius:9px;padding:10px 15px;background:#23384a;color:var(--ink);cursor:pointer;text-decoration:none}.primary{background:#4cbfe9;border-color:#4cbfe9;color:#092332}.danger{color:#ffd4d4;background:#412e36;border-color:#704a4e}button:disabled{opacity:.5;cursor:not-allowed}button:hover:not(:disabled),.btn:hover{filter:brightness(1.14)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}input{font:inherit;width:100%;border:1px solid #40576b;border-radius:8px;background:#0e1e2b;color:var(--ink);padding:11px 12px}label{display:block;color:var(--muted);font-size:.9rem;margin:12px 0 6px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;margin:16px 0}.sectionhead{display:flex;align-items:start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}.sectionhead h2{margin-bottom:3px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 20px}.tabs button.active{background:#3aacd6;color:#092332;border-color:#3aacd6}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.logger-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;min-width:0}.logger-card h3{margin:8px 0 5px;overflow-wrap:anywhere}.logger-card .status{margin-top:5px}.logger-readings{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0}.mini{background:#112132;border-radius:9px;padding:10px}.mini strong{font-size:1.3rem;display:block;margin-top:3px}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.metric{background:#122131;border:1px solid #304658;border-radius:10px;padding:13px;overflow-wrap:anywhere}.metric-label{font-size:.9rem;font-weight:650;min-height:1.4em}.metric-value{font-size:1.75rem;font-weight:760;margin:6px 0 8px;letter-spacing:-.04em}.peak{font-size:.9rem;font-weight:650}.metaitem{padding:8px 12px;background:#132232;border-radius:8px;font-size:.88rem}.metaitem b{display:block;color:var(--muted);font-weight:500;margin-bottom:3px}.chart-stack{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}.chart{border:1px solid #304658;border-radius:12px;padding:14px;background:#142332;min-width:0}.chart canvas{display:block;width:100%;height:290px;border-radius:7px}.chart .strength{height:240px}.legend{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:.85rem;color:var(--muted)}.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}.legend-wrap{margin:8px 0}.tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px}table{border-collapse:collapse;width:100%;min-width:620px;font-size:.93rem;text-align:left}th,td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}th{color:var(--muted);font-size:.83rem;font-weight:600;background:#162737}tr:last-child td{border-bottom:0}td strong{display:block}.search{max-width:400px}.login{max-width:440px;margin:22px auto}.login button{margin-top:14px;width:100%}a{color:var(--accent)}.linkbox{padding:12px;background:#142332;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}.empty{padding:30px;text-align:center;border:1px dashed var(--border);border-radius:12px;color:var(--muted)}[hidden]{display:none!important}.viewer main{max-width:1060px}.viewer header{margin-bottom:15px}.viewer .panel{margin-top:12px}.notice{min-height:1.4em;color:var(--muted);font-size:.9rem}.note{font-size:.84rem;color:var(--muted);margin:7px 0 0}@media(max-width:780px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-value{font-size:1.5rem}.panel{padding:14px}.sectionhead{gap:8px}.actions{justify-content:flex-start}}@media(max-width:360px){.metric-grid{gap:7px}.metric{padding:9px}.metric-value{font-size:1.3rem}.chart{padding:9px}}
+</style></head><body class="viewer"><main><header><div class="brand"><div class="brand-mark">BL</div><div><h1>Betoniloggeri</h1><p class="muted small">Mittauksen seuranta</p></div></div><span class="status">Vain katselu</span></header>
+<p id="message" class="notice" role="status">Haetaan mittausta…</p>
+<section id="detail" class="panel" hidden>
+<div class="sectionhead"><div><p id="detailWorksite" class="muted small"></p><h2 id="detailTitle"></h2><span id="detailStatus" class="status"></span></div><div class="muted small" id="detailSync"></div></div>
+<div class="meta"><div class="metaitem"><b>Betonilaatu</b><span id="detailRecipe"></span></div><div class="metaitem"><b>Valun aloitus</b><span id="detailPour"></span></div><div class="metaitem"><b>Tallennettuja mittauksia</b><span id="detailCount"></span></div></div>
+<div id="peakCards" class="metric-grid"></div><p id="detailReadingTime" class="muted small"></p>
+<div class="chart-stack">
+<section class="chart"><h3>Lämpötilakehitys</h3><div id="tempLegend" class="legend-wrap"></div><canvas id="temperaturePlot" aria-label="Betonianturien ja ympäristön lämpötilakuvaaja"></canvas><p class="note">Pisteet osoittavat kunkin käyrän korkeimman tallennetun arvon.</p></section>
+<section class="chart"><h3>Lujuuskehitys</h3><div class="legend-wrap"><span class="legend">Arvioitu lujuus · MPa</span></div><canvas id="strengthPlot" class="strength" aria-label="Lujuuskehityksen kuvaajan paikka"></canvas><p class="note">Laskenta tulee käyttöön, kun betonireseptin kalibroidut lähtötiedot on määritetty. Ei laskennallisia tai keksittyjä arvoja.</p></section>
+<section class="chart"><h3>Suhteellinen ilmankosteus</h3><div class="legend-wrap"><span class="legend"><i style="background:#a995ef"></i> Ilmankosteus</span></div><canvas id="humidityPlot" aria-label="Ilmankosteus ajan funktiona"></canvas></section>
+</div></section></main><script>
+"use strict";
+const SUPABASE_URL='https://qijwytwsmghlntvhykti.supabase.co';
+const SUPABASE_KEY='sb_publishable_HCkZppcskf7cuIZXnl-g8Q_jxEE5ioR';
+
+async function portalRpc(name,args={}){
+ const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_KEY},body:JSON.stringify(args),cache:'no-store',referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error('Mittauksen haku epäonnistui.');
+ return r.json();
+}
+function formatCloudTime(value){if(!value)return 'Ei vielä';const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleString('fi-FI',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aikaleima puuttuu'}
+
+const $=id=>document.getElementById(id);
+function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function fmt(v,unit=''){return typeof v==='number'&&Number.isFinite(v)?v.toFixed(1).replace('.',',')+(unit?' '+unit:''):'—'}
+function localTime(raw,iso){
+ const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(raw||'');
+ if(m)return m[3]+'.'+m[2]+'.'+m[1]+' '+m[4];
+ if(raw==='AIKA_PUUTTUU')return 'Aikaleima puuttuu';
+ return iso?formatCloudTime(iso):'Aikaleima puuttuu';
+}
+function peak(rows,k){let top=null;for(const r of rows)if(typeof r[k]==='number'&&Number.isFinite(r[k])&&(!top||r[k]>top[k]))top=r;return top}
+function sessionTitle(s){return s.title||'Nimeämätön mittaus'}
+const COLORS={t1:'#36b9ea',t2:'#f1ab45',ambient:'#6ad5ad',humidity:'#a995ef'};
+const LABELS={t1:s=>s.sensor1||'Betoni 1',t2:s=>s.sensor2||'Betoni 2',ambient:()=> 'Ympäristö',humidity:()=> 'Ilmankosteus'};
+let selectedSession=null,selectedRows=[];
+function setSession(s,rows){
+ selectedSession=s;selectedRows=rows;
+ $('detailWorksite').textContent=s.worksite||'Työmaa nimeämättä';
+ $('detailTitle').textContent=sessionTitle(s);
+ $('detailStatus').textContent=s.running?'Mittaus käynnissä':'Mittaus päättynyt';
+ $('detailStatus').className='status '+(s.running?'running':'');
+ $('detailSync').textContent='Viimeksi synkronoitu '+formatCloudTime(s.last_synced_at);
+ $('detailRecipe').textContent=s.recipe_name?(s.recipe_name+(s.recipe_version?' · v'+s.recipe_version:'')):'Pelkkä lämpötilaseuranta';
+ $('detailPour').textContent=s.pour_time?localTime(s.pour_time,null):'Ei määritetty';
+ $('detailCount').textContent=String(s.sample_count??rows.length);
+ $('peakCards').replaceChildren();$('tempLegend').replaceChildren();
+ const last=rows.at(-1)||s.latest||{};
+ for(const key of ['t1','t2','ambient','humidity']){
+  const unit=key==='humidity'?'%':'°C',hi=peak(rows,key),card=element('div','metric');
+  const label=element('div','metric-label',LABELS[key](s));label.style.color=COLORS[key];
+  const val=element('div','metric-value',fmt(last[key],unit));
+  const high=element('div','peak',hi?'Maksimi '+fmt(hi[key],unit):'Maksimi —');
+  const at=element('div','muted small',hi?localTime(hi.local_time,hi.measured_at):'Huippuaika —');
+  card.append(label,val,high,at);$('peakCards').append(card);
+  if(key!=='humidity'){const legend=element('span','legend');const sw=element('i');sw.style.background=COLORS[key];legend.append(sw,document.createTextNode(LABELS[key](s)));$('tempLegend').append(legend)}
+ }
+ $('detailReadingTime').textContent=rows.length?'Viimeisin tallennettu mittaus: '+localTime(last.local_time,last.measured_at):'Ei vielä tallennettuja mittauksia.';
+ $('detail').hidden=false;
+ drawAll();
+}
+function drawAll(){if(!selectedSession)return;drawPlot($('temperaturePlot'),selectedRows,['t1','t2','ambient'],'°C');drawPlot($('humidityPlot'),selectedRows,['humidity'],'%');drawPlot($('strengthPlot'),selectedRows,[],'MPa',true)}
+function drawPlot(canvas,rows,keys,unit,placeholder=false){
+ const rect=canvas.getBoundingClientRect();const w=Math.max(300,Math.round(rect.width||canvas.clientWidth||720)),h=placeholder?240:290,dpr=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.height=h+'px';
+ const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.fillStyle='#132232';ctx.fillRect(0,0,w,h);
+ const L=49,R=w-16,T=18,B=h-56,allTimed=rows.length>0&&rows.every(r=>r.measured_at&&Number.isFinite(Date.parse(r.measured_at)));
+ const xs=rows.map((r,i)=>allTimed?Date.parse(r.measured_at):i),lo=xs.length?xs.reduce((a,b)=>Math.min(a,b),Infinity):0,hi=xs.length?xs.reduce((a,b)=>Math.max(a,b),-Infinity):1;
+ const x=i=>L+(R-L)*(hi>lo?(xs[i]-lo)/(hi-lo):.5);
+ let min=Infinity,max=-Infinity;for(const r of rows)for(const k of keys)if(typeof r[k]==='number'&&Number.isFinite(r[k])){min=Math.min(min,r[k]);max=Math.max(max,r[k])}
+ const has=Number.isFinite(min);
+ if(has){let pad=Math.max((max-min)*.1,unit==='%'?2:1);min-=pad;max+=pad;if(unit==='%'){min=Math.max(0,min);max=Math.min(100,max)}if(max<=min)max=min+1}
+ const y=v=>B-(B-T)*(v-min)/(max-min||1);
+ ctx.font='11px system-ui';ctx.textBaseline='middle';ctx.strokeStyle='#304658';ctx.fillStyle='#a8b8c6';ctx.textAlign='right';
+ for(let i=0;i<=4;i++){const yy=B-(B-T)*i/4;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(R,yy);ctx.stroke();if(has)ctx.fillText((min+(max-min)*i/4).toFixed(1).replace('.',','),L-6,yy);}
+ ctx.textAlign='left';ctx.fillText(unit,8,9);
+ let steps=w<440?3:5;
+ for(let i=0;i<=steps;i++){
+  const xx=L+(R-L)*i/steps;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,B);ctx.stroke();
+  if(rows.length){
+   ctx.textAlign=i===0?'left':i===steps?'right':'center';
+   if(allTimed){const date=new Date(lo+(hi-lo)*i/steps);ctx.fillText(date.toLocaleDateString('fi-FI',{timeZone:'Europe/Helsinki',day:'2-digit',month:'2-digit'}),xx,B+13);ctx.fillText(date.toLocaleTimeString('fi-FI',{timeZone:'Europe/Helsinki',hour:'2-digit',minute:'2-digit'}),xx,B+28);}
+   else ctx.fillText(String(Math.round(1+(rows.length-1)*i/steps)),xx,B+15);
+  }
+ }
+ if(!placeholder&&has){
+  for(const key of keys){
+   ctx.strokeStyle=COLORS[key];ctx.lineWidth=2;ctx.beginPath();let started=false;
+   for(let i=0;i<rows.length;i++){const v=rows[i][key];if(typeof v!=='number'||!Number.isFinite(v)){started=false;continue}if(!started){ctx.moveTo(x(i),y(v));started=true}else ctx.lineTo(x(i),y(v))}
+   ctx.stroke();const p=peak(rows,key);if(p){const i=rows.indexOf(p);ctx.beginPath();ctx.fillStyle=COLORS[key];ctx.arc(x(i),y(p[key]),4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}
+  }
+ }else{
+  ctx.fillStyle='#b8c8d6';ctx.font='13px system-ui';ctx.textAlign='center';
+  ctx.fillText(placeholder?'Lujuuslaskenta ei vielä käytössä':'Ei tallennettuja mittauksia',L+(R-L)/2,T+(B-T)/2);
+ }
+ ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillStyle='#a8b8c6';ctx.fillText(allTimed?'Mittausaika (Suomen aika)':rows.length?'Mittausnumero (aikaleima puuttuu)':'Mittausaika',(L+R)/2,h-9);
+}
+window.addEventListener('resize',()=>{if(!$('detail').hidden)drawAll()});
+async function fetchSeries(method,params,expected,privateCall){
+ const all=[];let after=0;
+ for(let page=0;page<100;page++){
+  const rows=await portalRpc(method,{...params,p_after:after,p_limit:1000},privateCall);
+  if(!Array.isArray(rows))throw Error('Mittausjaksoa ei enää löydy.');
+  if(!rows.length)break;
+  const last=rows.at(-1).measurement_no;
+  if(!Number.isSafeInteger(last)||last<=after)throw Error('Mittausrivien järjestysvirhe.');
+  all.push(...rows);after=last;
+  if(all.length>=expected||rows.length<1000)break;
+ }
+ if(all.length<expected)throw Error('Pilven mittaustiedot ovat kesken. Yritä uudelleen.');
+ return all.slice(0,expected);
+}
+
+
+const token=location.hash.slice(1);
+let loading=false;
+async function loadShared(){
+ if(loading)return;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)){
+  $('message').textContent='Seurantalinkki puuttuu tai on virheellinen.';return;
+ }
+ loading=true;
+ try{
+  const s=await portalRpc('bl29_share_info',{p_token:token},false);
+  if(!s){$('detail').hidden=true;selectedSession=null;selectedRows=[];$('message').textContent='Seurantalinkkiä ei löytynyt tai käyttöoikeus on peruutettu.';return}
+  const rows=await fetchSeries('bl29_share_series',{p_token:token},s.sample_count,false);
+  setSession(s,rows);$('message').textContent='Näytetään pilveen viimeksi synkronoitu mittaus. Sivu tarkistaa uudet tiedot automaattisesti.';
+ }catch(e){
+  // If a revoked link is noticed mid-read, clear data. Network failure also hides it until verified again.
+  $('detail').hidden=true;selectedSession=null;selectedRows=[];$('message').textContent='Mittauksen tarkistus epäonnistui. Yritetään uudelleen automaattisesti.';
+ }finally{loading=false}
+}
+loadShared();setInterval(()=>{if(!document.hidden)loadShared()},60000);
+
+</script></body></html>
