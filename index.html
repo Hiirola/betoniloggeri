@@ -41,7 +41,7 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
 <div class="grid"><section class="panel"><div class="label">Ympäristön lämpötila</div><div class="reading-line"><div class="reading" id="ambientTemp">— °C</div><span class="peak-value" id="ambientTempPeak">(max —)</span></div><p class="peak-date" id="ambientTempPeakTime">Huippuaika —</p></section><section class="panel"><div class="label">Ilman suhteellinen kosteus</div><div class="reading-line"><div class="reading" id="humidity">— %</div><span class="peak-value" id="humidityPeak">(max —)</span></div><p class="peak-date" id="humidityPeakTime">Huippuaika —</p></section></div><p id="peakNotice" class="muted small" role="status">Huiput lasketaan viimeisimmän mittausjakson tallennetuista arvoista.</p>
 <section class="panel"><h2 style="margin-top:0;font-size:1.1rem">Loggerin tila</h2><div class="row"><span>Mittaus käynnissä</span><strong id="measurement">—</strong></div><div id="period" class="hidden"></div><div id="activeMeta" class="meta-box hidden"><p id="activeWorksite" class="muted small compact"></p><strong id="activeTitle" style="font-size:1.25rem"></strong><p id="activeInfo" class="muted small compact"></p></div><div class="row"><span>Jakson mittauksia</span><strong id="count">—</strong></div><div class="row"><span>Tiedostomuisti</span><strong id="storage">—</strong></div><div class="row"><span>Anturilukeman aika</span><strong id="timestamp">—</strong></div><div class="buttons"><button id="manageShortcut" class="secondary" disabled>Uusi mittaus</button><button id="stopMeasurement" class="danger" type="button" disabled>Lopeta mittausjakso</button></div></section>
 </div><div id="history" class="hidden">
-<section class="panel"><h2 id="chartSessionTitle">Viimeisin mittausjakso</h2><p id="csvInfo" class="muted small">Ei ladattuja mittauksia</p><p id="historyNotice" role="status" class="muted small">Yhdistä loggeriin.</p><div class="buttons"><button id="loadLatest" class="secondary" disabled>Päivitä kuvaajat</button></div><div class="chart-options" aria-label="Näytettävät lämpötilakäyrät"><label><input type="checkbox" id="showT1" checked> <span id="chartLabel1">Betoni 1</span></label><label><input type="checkbox" id="showT2" checked> <span id="chartLabel2">Betoni 2</span></label><label><input type="checkbox" id="showAmbient" checked> Ympäristö</label></div><canvas id="graph" width="580" height="270" aria-label="Lämpötila ajan funktiona"></canvas><p class="chart-note">Vaaka-akseli: mittausaika. Pystyakseli: lämpötila (°C).</p><h3 style="font-size:1rem;margin:20px 0 10px">Ilman suhteellinen kosteus</h3><canvas id="humidityGraph" width="580" height="270" aria-label="Ilmankosteus ajan funktiona"></canvas><h3>Lujuuskehitys</h3><div style="border:1px solid #34465d;border-radius:8px;min-height:180px;padding:15px;background:#142034;display:grid;place-items:center"><p class="muted small">Lujuuskuvaaja otetaan käyttöön reseptikohtaisten laskentatietojen jälkeen.</p></div><div class="buttons"><button id="exportCsv" class="secondary" disabled>Lataa alkuperäinen CSV</button><button id="exportCsvFi" class="secondary" disabled>CSV (suomalainen Excel)</button></div>
+<section class="panel"><h2 id="chartSessionTitle">Viimeisin mittausjakso</h2><p id="csvInfo" class="muted small">Ei ladattuja mittauksia</p><p id="historyNotice" role="status" class="muted small">Yhdistä loggeriin.</p><div class="buttons"><button id="loadLatest" class="secondary" disabled>Päivitä kuvaajat</button></div><div class="chart-options" aria-label="Näytettävät lämpötilakäyrät"><label><input type="checkbox" id="showT1" checked> <span id="chartLabel1">Betoni 1</span></label><label><input type="checkbox" id="showT2" checked> <span id="chartLabel2">Betoni 2</span></label><label><input type="checkbox" id="showAmbient" checked> Ympäristö</label></div><canvas id="graph" width="580" height="270" aria-label="Lämpötila ajan funktiona"></canvas><p class="chart-note">Vaaka-akseli: mittausaika. Pystyakseli: lämpötila (°C).</p><h3 style="font-size:1rem;margin:20px 0 10px">Ilman suhteellinen kosteus</h3><canvas id="humidityGraph" width="580" height="270" aria-label="Ilmankosteus ajan funktiona"></canvas><h3>Lujuuskehitys</h3><div style="border:1px solid #34465d;border-radius:8px;min-height:180px;padding:15px;background:#142034;display:grid;place-items:center"><p class="muted small">Lujuuskuvaaja otetaan käyttöön reseptikohtaisten laskentatietojen jälkeen.</p></div><div class="buttons"><button id="exportCsv" class="secondary" disabled>Lataa alkuperäinen CSV</button><button id="exportCsvFi" class="secondary" disabled>CSV (suomalainen Excel)</button><button id="exportCsvCorrected" class="secondary" disabled>CSV + aika-arviot</button></div>
 </section></div>
 
 </main>
@@ -58,6 +58,7 @@ dialog.pin-dialog{width:min(380px,calc(100vw - 28px));max-width:100%;margin:auto
     <div class="buttons"><button id="cancelPin" class="secondary" type="button">Peruuta</button><button id="confirmPin" type="submit">Vahvista</button></div>
   </form>
 </dialog><script>
+
 'use strict';
 const SUPABASE_URL='https://qijwytwsmghlntvhykti.supabase.co';
 const SUPABASE_KEY='sb_publishable_HCkZppcskf7cuIZXnl-g8Q_jxEE5ioR';
@@ -207,22 +208,56 @@ function csvNumber(value){
  const n=Number(String(value).trim().replace(',','.'));
  return Number.isFinite(n)?n:NaN;
 }
-function csvTime(value){
- if(!value || value==='AIKA_PUUTTUU')return NaN;
- const match=/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)$/.exec(value.trim());
- if(!match)return NaN;
- const [,y,mo,d,h,mi,se]=match.map(Number);
- const t=new Date(y,mo-1,d,h,mi,se);
- if(t.getFullYear()!==y||t.getMonth()!==mo-1||t.getDate()!==d)return NaN;
- return t.getTime();
+// Aikaleima 32: seinäkelloa käsitellään aikavyöhykkeettömänä loggerin Suomen paikallisaikana.
+// UTC-metodeilla estetään selaimen oman aikavyöhykkeen muuttamasta tallennettua kellonaikaa.
+function parseWallTime(raw){
+ const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(raw||'');if(!m)return NaN;
+ const [y,mo,d,h,mi,se]=m.slice(1).map(Number);if(y<2024||y>2099)return NaN;
+ const t=new Date(Date.UTC(y,mo-1,d,h,mi,se));
+ return t.getUTCFullYear()===y&&t.getUTCMonth()===mo-1&&t.getUTCDate()===d&&t.getUTCHours()===h&&t.getUTCMinutes()===mi&&t.getUTCSeconds()===se?t.getTime():NaN;
 }
+function nonnegativeInt(v){return v!==null&&v!==undefined&&v!==''&&/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):null}
+function timeText(ms){if(!Number.isFinite(ms))return '';return new Date(ms).toISOString().slice(0,19).replace('T',' ')}
+function timeDisplay(ms){const t=timeText(ms);return t?t.slice(8,10)+'.'+t.slice(5,7)+'.'+t.slice(0,4)+' '+t.slice(11):'Aikaleima puuttuu'}
+function rowTimeDisplay(r){return timeDisplay(r.time)+(r.timeSource==='estimated'?' (arvio)':'')}
+const TIME_INTERVAL_S=300,TIME_MAX_WINDOW_S=1800,TIME_INTERVAL_TOLERANCE_S=60,TIME_ANCHOR_TOLERANCE_S=30;
+function repairTimes(rows){
+ for(const r of rows){r.time=parseWallTime(r.rawTime??r.local_time);r.timeSource=Number.isFinite(r.time)?'original':'missing';r.time_segment=nonnegativeInt(r.time_segment);r.segment_seconds=nonnegativeInt(r.segment_seconds);r.elapsed_seconds=nonnegativeInt(r.elapsed_seconds)}
+ for(let i=0;i<rows.length;){
+  if(rows[i].timeSource!=='missing'){i++;continue}
+  const first=i;while(i<rows.length&&rows[i].timeSource==='missing')i++;
+  if(first===0||i===rows.length)continue;
+  const a=rows[first-1],b=rows[i],range=rows.slice(first-1,i+1),n=range.length-1;
+  if(n*TIME_INTERVAL_S>TIME_MAX_WINDOW_S)continue;
+  const legacy=range.every(r=>r.time_segment===null&&r.segment_seconds===null);
+  if(!legacy&&!range.every(r=>r.time_segment!==null&&r.time_segment===a.time_segment&&r.segment_seconds!==null))continue;
+  if(!range.every((r,j)=>j===0||nonnegativeInt(r.measurement_no)!==null&&nonnegativeInt(range[j-1].measurement_no)!==null&&Number(r.measurement_no)===Number(range[j-1].measurement_no)+1))continue;
+  if(!legacy&&!range.every((r,j)=>j===0||Math.abs(r.segment_seconds-range[j-1].segment_seconds-TIME_INTERVAL_S)<=TIME_INTERVAL_TOLERANCE_S))continue;
+  const duration=legacy?n*TIME_INTERVAL_S:b.segment_seconds-a.segment_seconds;
+  const actual=(b.time-a.time)/1000;
+  if(duration<=0||duration>TIME_MAX_WINDOW_S||actual<=0||Math.abs(actual-duration)>TIME_ANCHOR_TOLERANCE_S)continue;
+  for(let j=first;j<i;j++){
+   const delta=legacy?(j-first+1)*TIME_INTERVAL_S:rows[j].segment_seconds-a.segment_seconds;
+   rows[j].time=Math.round((a.time+(b.time-a.time)*delta/duration)/1000)*1000;
+   rows[j].timeSource='estimated';
+  }
+ }
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i],p=rows[i-1];r.breakBefore=false;if(!p)continue;
+  const d=(r.time-p.time)/1000,segmentChanged=r.time_segment!==p.time_segment;
+  const telemetryGap=r.segment_seconds!==null&&p.segment_seconds!==null&&(r.segment_seconds-p.segment_seconds)>TIME_INTERVAL_S+TIME_INTERVAL_TOLERANCE_S;
+  const elapsedContinuous=r.time_segment!==null&&r.time_segment===p.time_segment&&r.segment_seconds!==null&&p.segment_seconds!==null&&r.segment_seconds>p.segment_seconds&&!telemetryGap;
+  r.breakBefore=segmentChanged||telemetryGap||!Number.isFinite(d)&&!elapsedContinuous||Number.isFinite(d)&&(d<=0||d>TIME_INTERVAL_S+TIME_INTERVAL_TOLERANCE_S)||Number(r.measurement_no)!==Number(p.measurement_no)+1;
+ }
+ return rows;
+}
+function timeSummary(rows){const estimated=rows.filter(r=>r.timeSource==='estimated').length,missing=rows.filter(r=>r.timeSource==='missing').length,gaps=rows.filter(r=>r.breakBefore).length;return [estimated?estimated+' arvioitua aikaleimaa':null,missing?missing+' aikaleimaa puuttuu':null,gaps?gaps+' aikakatkosta / epäjatkuvuutta':null].filter(Boolean).join(' · ')}
+function canUseElapsed(rows){return rows.length>0&&rows.every((r,i)=>r.elapsed_seconds!==null&&r.time_segment===0&&(!i||r.elapsed_seconds>rows[i-1].elapsed_seconds))}
+
+function csvTime(value){return parseWallTime(value)}
 let importedCsv='', currentRows=[];
 const peakSensors=[['temp1','t1','°C'],['temp2','t2','°C'],['ambientTemp','ambient','°C'],['humidity','humidity','%']];
-function peakDate(row){
- if(!Number.isFinite(row.time))return 'Huippuaika puuttuu';
- const parts=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})$/.exec(row.rawTime);
- return parts?'Huippu '+parts[3]+'.'+parts[2]+'.'+parts[1]+' '+parts[4]:'Huippuaika puuttuu';
-}
+function peakDate(row){return Number.isFinite(row.time)?'Huippu '+rowTimeDisplay(row):'Huippuaika puuttuu'}
 function renderPeaks(rows){
  for(const [id,key,unit] of peakSensors){
   let peak=null;
@@ -235,7 +270,7 @@ function clearLatest(msg){
  latestKey='';latestRaw='';latestCount=-1;importedCsv='';currentRows=[];chartMetadata=null;
  el('chartSessionTitle').textContent='Viimeisin mittausjakso';el('csvInfo').textContent='Ei ladattuja mittauksia';
  el('chartLabel1').textContent='Betoni 1';el('chartLabel2').textContent='Betoni 2';
- el('exportCsv').disabled=true;el('exportCsvFi').disabled=true;renderPeaks([]);redrawCharts();
+ el('exportCsv').disabled=true;el('exportCsvFi').disabled=true;el('exportCsvCorrected').disabled=true;renderPeaks([]);redrawCharts();
  el('peakNotice').textContent=msg;historyNotice(msg);
 }
 async function refreshLatest(status,force){
@@ -273,17 +308,17 @@ async function refreshLatest(status,force){
 function showCsv(content,name,meta=null){
  const lines=content.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
  const header=(lines[0]||'').split(';').map(v=>v.trim());
- const a=header.indexOf('Betoni1_C'),b=header.indexOf('Betoni2_C'),c=header.indexOf('Ymparisto_C'),d=header.indexOf('Ilmankosteus_RH'),timeCol=header.indexOf('Aika');
+ const a=header.indexOf('Betoni1_C'),b=header.indexOf('Betoni2_C'),c=header.indexOf('Ymparisto_C'),d=header.indexOf('Ilmankosteus_RH'),timeCol=header.indexOf('Aika'),nCol=header.indexOf('Mittaus'),segCol=header.indexOf('Aikajakso'),segSecCol=header.indexOf('Jakso_s'),elapsedCol=header.indexOf('Kulunut_s');
  if(a<0||b<0)throw new Error('CSV:n otsikoista puuttuvat betonianturit.');
  const recorded=lines.slice(1).filter(line=>line.trim());
  const rows=recorded.map((line,i)=>{
   const parts=line.split(';'),rawTime=(parts[timeCol]||'').trim();
-  return {t1:csvNumber(parts[a]),t2:csvNumber(parts[b]),ambient:c>=0?csvNumber(parts[c]):NaN,humidity:d>=0?csvNumber(parts[d]):NaN,rawTime,time:csvTime(rawTime),index:i};
+  return {t1:csvNumber(parts[a]),t2:csvNumber(parts[b]),ambient:c>=0?csvNumber(parts[c]):NaN,humidity:d>=0?csvNumber(parts[d]):NaN,rawTime,measurement_no:parts[nCol],time_segment:parts[segCol],segment_seconds:parts[segSecCol],elapsed_seconds:parts[elapsedCol],index:i};
  }); // Jata puuttuvat arvot NaN:ksi; ne katkaisevat kayran eivatka ole huippuja.
- currentRows=rows;importedCsv=content;chartMetadata=meta;
+ repairTimes(rows);currentRows=rows;importedCsv=content;chartMetadata=meta;
  el('chartLabel1').textContent=meta?.Anturi1||'Betoni 1';el('chartLabel2').textContent=meta?.Anturi2||'Betoni 2';
- el('csvInfo').textContent=recorded.length+' tallennettua mittausta';
- el('exportCsv').disabled=!recorded.length;el('exportCsvFi').disabled=!recorded.length;renderPeaks(rows);redrawCharts();
+ el('csvInfo').textContent=recorded.length+' tallennettua mittausta'+(timeSummary(rows)?' · '+timeSummary(rows):'');
+ el('exportCsv').disabled=!recorded.length;el('exportCsvFi').disabled=!recorded.length;el('exportCsvCorrected').disabled=!recorded.length;renderPeaks(rows);redrawCharts();
 }
 function redrawCharts(){drawChart('graph',currentRows,'temperature');drawChart('humidityGraph',currentRows,'humidity')}
 for(const id of ['showT1','showT2','showAmbient'])el(id).addEventListener('change',redrawCharts);
@@ -307,7 +342,8 @@ function drawChart(id,rows,kind){
  if(kind==='humidity'){min=Math.max(0,min);max=Math.min(100,max)}
  if(max<=min)max=min+1;
  const timed=rows.every(r=>Number.isFinite(r.time));
- const xs=timed?rows.map(r=>r.time):rows.map((r,i)=>i);
+ const elapsed=!timed&&canUseElapsed(rows);
+ const xs=timed?rows.map(r=>r.time):elapsed?rows.map(r=>r.elapsed_seconds):rows.map((r,i)=>i);
  const xMin=xs.reduce((a,b)=>Math.min(a,b),Infinity),xMax=xs.reduce((a,b)=>Math.max(a,b),-Infinity);
  const x=(i)=>L+(R-L)*(xMax===xMin?.5:(xs[i]-xMin)/(xMax-xMin));
  const y=v=>B-(v-min)/(max-min)*(B-T);
@@ -324,17 +360,17 @@ function drawChart(id,rows,kind){
   let label;
   if(timed){
    const date=new Date(xMin+(xMax-xMin)*i/ticks);
-   const dateText=String(date.getDate()).padStart(2,'0')+'.'+String(date.getMonth()+1).padStart(2,'0')+'.';
-   const timeText=String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0');
+   const dateText=String(date.getUTCDate()).padStart(2,'0')+'.'+String(date.getUTCMonth()+1).padStart(2,'0')+'.';
+   const timeText=String(date.getUTCHours()).padStart(2,'0')+':'+String(date.getUTCMinutes()).padStart(2,'0');
    label=dateText+' '+timeText;
-  }else label=String(Math.round(1+(rows.length-1)*i/ticks));
+  }else if(elapsed)label=((xMin+(xMax-xMin)*i/ticks)/3600).toFixed(1)+' h';else label=String(Math.round(1+(rows.length-1)*i/ticks));
   ctx.fillStyle='#b6c5d8';ctx.textAlign=i===0?'left':i===ticks?'right':'center';ctx.fillText(label,xx,B+17);
  }
- ctx.textAlign='center';ctx.fillText(timed?'Päivä ja kellonaika':'Mittauksen numero (aikaleima puuttuu)',(L+R)/2,B+37);ctx.textAlign='left';
+ ctx.textAlign='center';ctx.fillText(timed?'Päivä ja kellonaika'+(rows.some(r=>r.timeSource==='estimated')?' (sis. arvioita)':''):elapsed?'Kulunut mittausaika':'Mittauksen numero (aikaleima puuttuu)',(L+R)/2,B+37);ctx.textAlign='left';
  for(const [key,color] of validSeries){
   ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.beginPath();let started=false;
   rows.forEach((r,i)=>{
-   if(!Number.isFinite(r[key])){started=false;return}
+   if(r.breakBefore)started=false;if(!Number.isFinite(r[key])){started=false;return}
    if(!started){ctx.moveTo(x(i),y(r[key]));started=true}else ctx.lineTo(x(i),y(r[key]));
   });
   ctx.stroke();
@@ -599,5 +635,7 @@ function finnishCsv(csv){
  return '\uFEFF'+lines.map((l,i)=>{if(!i||!l)return l;const p=l.split(';');for(const j of indexes)if(/^[+-]?\d+\.\d+$/.test(p[j]||''))p[j]=p[j].replace('.',',');return p.join(';')}).join('\r\n');
 }
 el('exportCsvFi').addEventListener('click',()=>{if(importedCsv)downloadBlob('betoniloggeri_mittaukset_fi.csv',finnishCsv(importedCsv),'text/csv;charset=utf-8')});
+el('exportCsvCorrected').addEventListener('click',()=>{if(importedCsv){const lines=importedCsv.replace(/^\uFEFF/,'').trim().split(/\r?\n/);const out=[lines[0]+';Aika_kaytossa;Ajan_lahde'];let i=0;for(const line of lines.slice(1)){if(!line.trim())continue;const r=currentRows[i++];out.push(line+';'+timeText(r.time)+';'+({original:'ALKUPERAINEN',estimated:'ARVIO',missing:'PUUTTUU'}[r.timeSource]));}downloadBlob('betoniloggeri_aika_arviot.csv',out.join('\n')+'\n','text/csv;charset=utf-8');}});
 loadRecipes();renderRecipes();updateManageUI();void refreshRecipes(true);
+
 </script></body></html>

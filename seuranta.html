@@ -10,6 +10,7 @@
 <section class="chart"><h3>Lujuuskehitys</h3><div class="legend-wrap"><span class="legend">Arvioitu lujuus · MPa</span></div><canvas id="strengthPlot" class="strength" aria-label="Lujuuskehityksen kuvaajan paikka"></canvas><p class="note">Laskenta tulee käyttöön, kun betonireseptin kalibroidut lähtötiedot on määritetty. Ei laskennallisia tai keksittyjä arvoja.</p></section>
 <section class="chart"><h3>Suhteellinen ilmankosteus</h3><div class="legend-wrap"><span class="legend"><i style="background:#a995ef"></i> Ilmankosteus</span></div><canvas id="humidityPlot" aria-label="Ilmankosteus ajan funktiona"></canvas></section>
 </div></section></main><script>
+
 "use strict";
 const SUPABASE_URL='https://qijwytwsmghlntvhykti.supabase.co';
 const SUPABASE_KEY='sb_publishable_HCkZppcskf7cuIZXnl-g8Q_jxEE5ioR';
@@ -30,13 +31,59 @@ function localTime(raw,iso){
  if(raw==='AIKA_PUUTTUU')return 'Aikaleima puuttuu';
  return iso?formatCloudTime(iso):'Aikaleima puuttuu';
 }
+// Aikaleima 32: seinäkelloa käsitellään aikavyöhykkeettömänä loggerin Suomen paikallisaikana.
+// UTC-metodeilla estetään selaimen oman aikavyöhykkeen muuttamasta tallennettua kellonaikaa.
+function parseWallTime(raw){
+ const m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(raw||'');if(!m)return NaN;
+ const [y,mo,d,h,mi,se]=m.slice(1).map(Number);if(y<2024||y>2099)return NaN;
+ const t=new Date(Date.UTC(y,mo-1,d,h,mi,se));
+ return t.getUTCFullYear()===y&&t.getUTCMonth()===mo-1&&t.getUTCDate()===d&&t.getUTCHours()===h&&t.getUTCMinutes()===mi&&t.getUTCSeconds()===se?t.getTime():NaN;
+}
+function nonnegativeInt(v){return v!==null&&v!==undefined&&v!==''&&/^\d+$/.test(String(v))&&Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v):null}
+function timeText(ms){if(!Number.isFinite(ms))return '';return new Date(ms).toISOString().slice(0,19).replace('T',' ')}
+function timeDisplay(ms){const t=timeText(ms);return t?t.slice(8,10)+'.'+t.slice(5,7)+'.'+t.slice(0,4)+' '+t.slice(11):'Aikaleima puuttuu'}
+function rowTimeDisplay(r){return timeDisplay(r.time)+(r.timeSource==='estimated'?' (arvio)':'')}
+const TIME_INTERVAL_S=300,TIME_MAX_WINDOW_S=1800,TIME_INTERVAL_TOLERANCE_S=60,TIME_ANCHOR_TOLERANCE_S=30;
+function repairTimes(rows){
+ for(const r of rows){r.time=parseWallTime(r.rawTime??r.local_time);r.timeSource=Number.isFinite(r.time)?'original':'missing';r.time_segment=nonnegativeInt(r.time_segment);r.segment_seconds=nonnegativeInt(r.segment_seconds);r.elapsed_seconds=nonnegativeInt(r.elapsed_seconds)}
+ for(let i=0;i<rows.length;){
+  if(rows[i].timeSource!=='missing'){i++;continue}
+  const first=i;while(i<rows.length&&rows[i].timeSource==='missing')i++;
+  if(first===0||i===rows.length)continue;
+  const a=rows[first-1],b=rows[i],range=rows.slice(first-1,i+1),n=range.length-1;
+  if(n*TIME_INTERVAL_S>TIME_MAX_WINDOW_S)continue;
+  const legacy=range.every(r=>r.time_segment===null&&r.segment_seconds===null);
+  if(!legacy&&!range.every(r=>r.time_segment!==null&&r.time_segment===a.time_segment&&r.segment_seconds!==null))continue;
+  if(!range.every((r,j)=>j===0||nonnegativeInt(r.measurement_no)!==null&&nonnegativeInt(range[j-1].measurement_no)!==null&&Number(r.measurement_no)===Number(range[j-1].measurement_no)+1))continue;
+  if(!legacy&&!range.every((r,j)=>j===0||Math.abs(r.segment_seconds-range[j-1].segment_seconds-TIME_INTERVAL_S)<=TIME_INTERVAL_TOLERANCE_S))continue;
+  const duration=legacy?n*TIME_INTERVAL_S:b.segment_seconds-a.segment_seconds;
+  const actual=(b.time-a.time)/1000;
+  if(duration<=0||duration>TIME_MAX_WINDOW_S||actual<=0||Math.abs(actual-duration)>TIME_ANCHOR_TOLERANCE_S)continue;
+  for(let j=first;j<i;j++){
+   const delta=legacy?(j-first+1)*TIME_INTERVAL_S:rows[j].segment_seconds-a.segment_seconds;
+   rows[j].time=Math.round((a.time+(b.time-a.time)*delta/duration)/1000)*1000;
+   rows[j].timeSource='estimated';
+  }
+ }
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i],p=rows[i-1];r.breakBefore=false;if(!p)continue;
+  const d=(r.time-p.time)/1000,segmentChanged=r.time_segment!==p.time_segment;
+  const telemetryGap=r.segment_seconds!==null&&p.segment_seconds!==null&&(r.segment_seconds-p.segment_seconds)>TIME_INTERVAL_S+TIME_INTERVAL_TOLERANCE_S;
+  const elapsedContinuous=r.time_segment!==null&&r.time_segment===p.time_segment&&r.segment_seconds!==null&&p.segment_seconds!==null&&r.segment_seconds>p.segment_seconds&&!telemetryGap;
+  r.breakBefore=segmentChanged||telemetryGap||!Number.isFinite(d)&&!elapsedContinuous||Number.isFinite(d)&&(d<=0||d>TIME_INTERVAL_S+TIME_INTERVAL_TOLERANCE_S)||Number(r.measurement_no)!==Number(p.measurement_no)+1;
+ }
+ return rows;
+}
+function timeSummary(rows){const estimated=rows.filter(r=>r.timeSource==='estimated').length,missing=rows.filter(r=>r.timeSource==='missing').length,gaps=rows.filter(r=>r.breakBefore).length;return [estimated?estimated+' arvioitua aikaleimaa':null,missing?missing+' aikaleimaa puuttuu':null,gaps?gaps+' aikakatkosta / epäjatkuvuutta':null].filter(Boolean).join(' · ')}
+function canUseElapsed(rows){return rows.length>0&&rows.every((r,i)=>r.elapsed_seconds!==null&&r.time_segment===0&&(!i||r.elapsed_seconds>rows[i-1].elapsed_seconds))}
+
 function peak(rows,k){let top=null;for(const r of rows)if(typeof r[k]==='number'&&Number.isFinite(r[k])&&(!top||r[k]>top[k]))top=r;return top}
 function sessionTitle(s){return s.title||'Nimeämätön mittaus'}
 const COLORS={t1:'#36b9ea',t2:'#f1ab45',ambient:'#6ad5ad',humidity:'#a995ef'};
 const LABELS={t1:s=>s.sensor1||'Betoni 1',t2:s=>s.sensor2||'Betoni 2',ambient:()=> 'Ympäristö',humidity:()=> 'Ilmankosteus'};
 let selectedSession=null,selectedRows=[];
 function setSession(s,rows){
- selectedSession=s;selectedRows=rows;
+ repairTimes(rows);selectedSession=s;selectedRows=rows;
  $('detailWorksite').textContent=s.worksite||'Työmaa nimeämättä';
  $('detailTitle').textContent=sessionTitle(s);
  $('detailStatus').textContent=s.running?'Mittaus käynnissä':'Mittaus päättynyt';
@@ -52,11 +99,11 @@ function setSession(s,rows){
   const label=element('div','metric-label',LABELS[key](s));label.style.color=COLORS[key];
   const val=element('div','metric-value',fmt(last[key],unit));
   const high=element('div','peak',hi?'Maksimi '+fmt(hi[key],unit):'Maksimi —');
-  const at=element('div','muted small',hi?localTime(hi.local_time,hi.measured_at):'Huippuaika —');
+  const at=element('div','muted small',hi?rowTimeDisplay(hi):'Huippuaika —');
   card.append(label,val,high,at);$('peakCards').append(card);
   if(key!=='humidity'){const legend=element('span','legend');const sw=element('i');sw.style.background=COLORS[key];legend.append(sw,document.createTextNode(LABELS[key](s)));$('tempLegend').append(legend)}
  }
- $('detailReadingTime').textContent=rows.length?'Viimeisin tallennettu mittaus: '+localTime(last.local_time,last.measured_at):'Ei vielä tallennettuja mittauksia.';
+ $('detailReadingTime').textContent=rows.length?'Viimeisin tallennettu mittaus: '+rowTimeDisplay(last)+(timeSummary(rows)?' · '+timeSummary(rows):''):'Ei vielä tallennettuja mittauksia.';
  $('detail').hidden=false;
  drawAll();
 }
@@ -65,8 +112,9 @@ function drawPlot(canvas,rows,keys,unit,placeholder=false){
  const rect=canvas.getBoundingClientRect();const w=Math.max(300,Math.round(rect.width||canvas.clientWidth||720)),h=placeholder?240:290,dpr=Math.min(window.devicePixelRatio||1,2);
  canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.height=h+'px';
  const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);ctx.fillStyle='#132232';ctx.fillRect(0,0,w,h);
- const L=49,R=w-16,T=18,B=h-56,allTimed=rows.length>0&&rows.every(r=>r.measured_at&&Number.isFinite(Date.parse(r.measured_at)));
- const xs=rows.map((r,i)=>allTimed?Date.parse(r.measured_at):i),lo=xs.length?xs.reduce((a,b)=>Math.min(a,b),Infinity):0,hi=xs.length?xs.reduce((a,b)=>Math.max(a,b),-Infinity):1;
+ const L=49,R=w-16,T=18,B=h-56,allTimed=rows.length>0&&rows.every(r=>Number.isFinite(r.time));
+ const elapsed=!allTimed&&canUseElapsed(rows);
+ const xs=rows.map((r,i)=>allTimed?r.time:elapsed?r.elapsed_seconds:i),lo=xs.length?xs.reduce((a,b)=>Math.min(a,b),Infinity):0,hi=xs.length?xs.reduce((a,b)=>Math.max(a,b),-Infinity):1;
  const x=i=>L+(R-L)*(hi>lo?(xs[i]-lo)/(hi-lo):.5);
  let min=Infinity,max=-Infinity;for(const r of rows)for(const k of keys)if(typeof r[k]==='number'&&Number.isFinite(r[k])){min=Math.min(min,r[k]);max=Math.max(max,r[k])}
  const has=Number.isFinite(min);
@@ -80,21 +128,21 @@ function drawPlot(canvas,rows,keys,unit,placeholder=false){
   const xx=L+(R-L)*i/steps;ctx.beginPath();ctx.moveTo(xx,T);ctx.lineTo(xx,B);ctx.stroke();
   if(rows.length){
    ctx.textAlign=i===0?'left':i===steps?'right':'center';
-   if(allTimed){const date=new Date(lo+(hi-lo)*i/steps);ctx.fillText(date.toLocaleDateString('fi-FI',{timeZone:'Europe/Helsinki',day:'2-digit',month:'2-digit'}),xx,B+13);ctx.fillText(date.toLocaleTimeString('fi-FI',{timeZone:'Europe/Helsinki',hour:'2-digit',minute:'2-digit'}),xx,B+28);}
-   else ctx.fillText(String(Math.round(1+(rows.length-1)*i/steps)),xx,B+15);
+   if(allTimed){const date=new Date(lo+(hi-lo)*i/steps);ctx.fillText(date.toLocaleDateString('fi-FI',{timeZone:'UTC',day:'2-digit',month:'2-digit'}),xx,B+13);ctx.fillText(date.toLocaleTimeString('fi-FI',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'}),xx,B+28);}
+   else if(elapsed)ctx.fillText(((lo+(hi-lo)*i/steps)/3600).toFixed(1)+' h',xx,B+15);else ctx.fillText(String(Math.round(1+(rows.length-1)*i/steps)),xx,B+15);
   }
  }
  if(!placeholder&&has){
   for(const key of keys){
    ctx.strokeStyle=COLORS[key];ctx.lineWidth=2;ctx.beginPath();let started=false;
-   for(let i=0;i<rows.length;i++){const v=rows[i][key];if(typeof v!=='number'||!Number.isFinite(v)){started=false;continue}if(!started){ctx.moveTo(x(i),y(v));started=true}else ctx.lineTo(x(i),y(v))}
+   for(let i=0;i<rows.length;i++){const v=rows[i][key];if(rows[i].breakBefore)started=false;if(typeof v!=='number'||!Number.isFinite(v)){started=false;continue}if(!started){ctx.moveTo(x(i),y(v));started=true}else ctx.lineTo(x(i),y(v))}
    ctx.stroke();const p=peak(rows,key);if(p){const i=rows.indexOf(p);ctx.beginPath();ctx.fillStyle=COLORS[key];ctx.arc(x(i),y(p[key]),4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}
   }
  }else{
   ctx.fillStyle='#b8c8d6';ctx.font='13px system-ui';ctx.textAlign='center';
   ctx.fillText(placeholder?'Lujuuslaskenta ei vielä käytössä':'Ei tallennettuja mittauksia',L+(R-L)/2,T+(B-T)/2);
  }
- ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillStyle='#a8b8c6';ctx.fillText(allTimed?'Mittausaika (Suomen aika)':rows.length?'Mittausnumero (aikaleima puuttuu)':'Mittausaika',(L+R)/2,h-9);
+ ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillStyle='#a8b8c6';ctx.fillText(allTimed?'Mittausaika (Suomen aika)'+(rows.some(r=>r.timeSource==='estimated')?' · sisältää arvioita':''):elapsed?'Kulunut mittausaika':rows.length?'Mittausnumero (aikaleima puuttuu)':'Mittausaika',(L+R)/2,h-9);
 }
 window.addEventListener('resize',()=>{if(!$('detail').hidden)drawAll()});
 async function fetchSeries(method,params,expected,privateCall){
@@ -132,5 +180,6 @@ async function loadShared(){
  }finally{loading=false}
 }
 loadShared();setInterval(()=>{if(!document.hidden)loadShared()},60000);
+
 
 </script></body></html>
